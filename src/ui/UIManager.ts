@@ -152,6 +152,7 @@ export class UIManager {
   private draftSettings: GameSettings = loadSettings();
   private confirmReset = false;
   private settingsNotice = '';
+  private createRoomModalOpen = false;
 
   private hudEls: {
     rank?: HTMLElement | null;
@@ -914,81 +915,62 @@ export class UIManager {
 
   private renderMpBrowser(): void {
     this.root.innerHTML = `
-      <div class="screen panel-screen">
-        <div class="panel-card interactive" style="max-width:860px;">
-          <div class="panel-header">
-            <h2 class="panel-title">${voxelIcon('globe', 22)} MULTIPLAYER ONLINE</h2>
-            <div style="display:flex;align-items:center;gap:8px;">
-              ${this.renderOnlinePill()}
-              <button class="btn btn-slate btn-sm" id="btn-back">${voxelIcon('back', 16)} Kembali</button>
-            </div>
+      <div class="screen mp-screen">
+        <div class="mp-shell interactive">
+          <div class="mp-top-header">
+            <button class="btn btn-slate btn-sm" id="btn-back">${voxelIcon('back', 16)} KEMBALI</button>
+            <h2 class="mp-main-title">MULTIPLAYER ONLINE</h2>
+            ${this.renderOnlinePill()}
           </div>
 
-          <div class="mp-player-bar">
-            <div style="flex:1;min-width:190px;">
-              <div class="section-label" style="margin-bottom:4px;">Nama Pemain</div>
+          <div class="mp-action-strip">
+            <div class="mp-action-field mp-name-col">
+              <div class="mp-mini-label">NAMA PEMAIN</div>
               <input class="input" id="mp-player-name" maxlength="18" value="${escapeHtml(this.mp.playerName)}" placeholder="APRELRYU-001" />
             </div>
-            <div class="mp-cap-badge">
-              ${voxelIcon('users', 18)}
-              <span>Hingga 6 Pemain / Room</span>
+
+            <div class="mp-action-field mp-join-col">
+              <div class="mp-mini-label">GABUNG KODE ROOM</div>
+              <div class="mp-join-inline">
+                <input class="input" id="mp-join-code" maxlength="6" value="${escapeHtml(this.mpJoinCode)}" placeholder="KODE" style="text-transform:uppercase;width:120px;" />
+                <button class="btn btn-sky btn-sm" id="btn-join-code">GABUNG ${voxelIcon('play', 14)}</button>
+              </div>
+            </div>
+
+            <div class="mp-create-col">
+              <button class="btn btn-orange" id="btn-open-create">${voxelIcon('plus', 16)} BUAT ROOM</button>
             </div>
           </div>
 
           ${this.mpError ? `<div class="error-msg">${voxelIcon('warning', 16)} ${escapeHtml(this.mpError)}</div>` : ''}
 
-          <div class="mp-grid">
-            <div class="mp-box">
-              <div class="section-label" style="margin:0;">Buat Room Baru</div>
-              <input class="input" id="mp-room-name" maxlength="26" value="${escapeHtml(this.mpRoomName)}" placeholder="Nama Room (opsional)" />
-              <div style="display:flex;gap:8px;">
-                <select class="select" id="mp-room-vis" style="flex:1;">
-                  <option value="public" ${this.mpIsPublic ? 'selected' : ''}>Room Publik</option>
-                  <option value="private" ${!this.mpIsPublic ? 'selected' : ''}>Room Privat</option>
-                </select>
-                <button class="btn btn-purple btn-sm" id="btn-create-room">${voxelIcon('plus', 16)} Buat Room</button>
+          <div class="mp-rooms-panel">
+            <div class="mp-rooms-toolbar">
+              <div class="mp-search-wrap">
+                <input class="input" id="mp-room-search" value="${escapeHtml(this.roomSearch)}" placeholder="Cari nama room, kode, host, atau lintasan..." style="padding:8px 10px 8px 34px;font-size:0.84rem;" />
+                <span class="mp-search-ico">${voxelIcon('search', 16)}</span>
               </div>
+              <span class="mp-count-badge" id="mp-rooms-count">${this.publicRooms.length} ROOM AKTIF</span>
+              <span class="mp-auto-note">Room kosong terhapus otomatis (1 jam)</span>
             </div>
 
-            <div class="mp-box">
-              <div class="section-label" style="margin:0;">Gabung Pakai Kode Room</div>
-              <div style="font-size:0.78rem;color:#94a3b8;">Masukkan kode 5 karakter dari temanmu untuk langsung masuk lobi.</div>
-              <div style="display:flex;gap:8px;margin-top:auto;">
-                <input class="input" id="mp-join-code" maxlength="6" value="${escapeHtml(this.mpJoinCode)}" placeholder="KODE ROOM (cth: MEOW5)" style="text-transform:uppercase;flex:1;" />
-                <button class="btn btn-sky btn-sm" id="btn-join-code">Gabung</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="mp-box">
-            <div class="mp-rooms-head">
-              <div class="section-label" style="margin:0;" id="mp-rooms-count">Daftar Room Publik (${this.publicRooms.length})</div>
-              <div style="position:relative;width:min(280px,100%);">
-                <input class="input" id="mp-room-search" value="${escapeHtml(this.roomSearch)}" placeholder="Cari nama room / kode..." style="padding:7px 10px 7px 32px;font-size:0.84rem;" />
-                <span style="position:absolute;left:9px;top:50%;transform:translateY(-50%);pointer-events:none;">${voxelIcon('search', 15)}</span>
-              </div>
-            </div>
-            <div class="room-list" id="mp-public-list"></div>
+            <div class="mp-rooms-body" id="mp-public-list"></div>
           </div>
         </div>
       </div>
+      ${this.createRoomModalOpen ? this.renderCreateRoomModalHtml() : ''}
     `;
 
     this.updatePublicRoomListDom();
 
     this.root.querySelector('#btn-back')?.addEventListener('click', () => {
       soundEngine.playClick();
+      this.createRoomModalOpen = false;
       this.showHome();
     });
 
     this.root.querySelector('#mp-player-name')?.addEventListener('input', (e) => {
       this.mp.setPlayerName((e.target as HTMLInputElement).value);
-    });
-    this.root.querySelector('#mp-room-name')?.addEventListener('input', (e) => {
-      this.mpRoomName = (e.target as HTMLInputElement).value;
-    });
-    this.root.querySelector('#mp-room-vis')?.addEventListener('change', (e) => {
-      this.mpIsPublic = (e.target as HTMLSelectElement).value === 'public';
     });
     this.root.querySelector('#mp-join-code')?.addEventListener('input', (e) => {
       this.mpJoinCode = (e.target as HTMLInputElement).value.toUpperCase();
@@ -996,6 +978,81 @@ export class UIManager {
     this.root.querySelector('#mp-room-search')?.addEventListener('input', (e) => {
       this.roomSearch = (e.target as HTMLInputElement).value;
       this.updatePublicRoomListDom();
+    });
+
+    this.root.querySelector('#btn-open-create')?.addEventListener('click', () => {
+      soundEngine.playClick();
+      this.mpError = '';
+      this.createRoomModalOpen = true;
+      this.renderMpBrowser();
+    });
+
+    this.root.querySelector('#btn-join-code')?.addEventListener('click', async () => {
+      soundEngine.playClick();
+      this.mpError = '';
+      const res = await this.mp.joinRoom(this.mpJoinCode, this.selectedCat);
+      if (!res.ok || !res.code) {
+        this.mpError = res.error || 'Gagal bergabung.';
+        this.renderMpBrowser();
+        return;
+      }
+      this.enterMultiplayerLobby(res.code);
+    });
+
+    if (this.createRoomModalOpen) {
+      this.bindCreateRoomModalEvents();
+    }
+  }
+
+  private renderCreateRoomModalHtml(): string {
+    return `
+      <div class="overlay-modal">
+        <div class="modal-box" style="max-width:440px;text-align:left;">
+          <div class="panel-header" style="padding-bottom:8px;">
+            <h2 class="panel-title">${voxelIcon('plus', 20)} BUAT ROOM BARU</h2>
+            <button class="close-x-btn" id="btn-create-close" title="Tutup" aria-label="Tutup">
+              ${voxelIcon('close', 18)}
+            </button>
+          </div>
+          <div class="field">
+            <div class="section-label">Nama Room (Opsional)</div>
+            <input class="input" id="mp-room-name" maxlength="26" value="${escapeHtml(this.mpRoomName)}" placeholder="Contoh: Balap Kucing Santai" />
+          </div>
+          <div class="field">
+            <div class="section-label">Tipe Room</div>
+            <div class="chip-row-3" style="grid-template-columns:1fr 1fr;">
+              <button class="voxel-chip ${this.mpIsPublic ? 'selected' : ''}" data-room-vis="public">PUBLIK</button>
+              <button class="voxel-chip ${!this.mpIsPublic ? 'selected' : ''}" data-room-vis="private">PRIVAT</button>
+            </div>
+            <div style="font-size:0.75rem;color:#94a3b8;margin-top:4px;">
+              ${this.mpIsPublic ? 'Tampil di daftar room publik agar semua pemain bisa bergabung.' : 'Hanya pemain yang punya kode room 5 huruf yang bisa masuk.'}
+            </div>
+          </div>
+          <button class="btn btn-orange" id="btn-create-room" style="margin-top:4px;">
+            ${voxelIcon('rocket', 18)} BUAT & MASUK LOBI
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  private bindCreateRoomModalEvents(): void {
+    this.root.querySelector('#btn-create-close')?.addEventListener('click', () => {
+      soundEngine.playClick();
+      this.createRoomModalOpen = false;
+      this.renderMpBrowser();
+    });
+
+    this.root.querySelector('#mp-room-name')?.addEventListener('input', (e) => {
+      this.mpRoomName = (e.target as HTMLInputElement).value;
+    });
+
+    this.root.querySelectorAll('[data-room-vis]').forEach((el) => {
+      el.addEventListener('click', () => {
+        soundEngine.playClick();
+        this.mpIsPublic = el.getAttribute('data-room-vis') === 'public';
+        this.renderMpBrowser();
+      });
     });
 
     this.root.querySelector('#btn-create-room')?.addEventListener('click', async () => {
@@ -1007,20 +1064,9 @@ export class UIManager {
         catId: this.selectedCat,
         trackIndex: 0
       });
+      this.createRoomModalOpen = false;
       if (!res.ok || !res.code) {
         this.mpError = res.error || 'Gagal membuat room.';
-        this.renderMpBrowser();
-        return;
-      }
-      this.enterMultiplayerLobby(res.code);
-    });
-
-    this.root.querySelector('#btn-join-code')?.addEventListener('click', async () => {
-      soundEngine.playClick();
-      this.mpError = '';
-      const res = await this.mp.joinRoom(this.mpJoinCode, this.selectedCat);
-      if (!res.ok || !res.code) {
-        this.mpError = res.error || 'Gagal bergabung.';
         this.renderMpBrowser();
         return;
       }
@@ -1044,11 +1090,11 @@ export class UIManager {
 
     const countHeader = this.root.querySelector('#mp-rooms-count');
     if (countHeader) {
-      countHeader.textContent = `Daftar Room Publik (${filtered.length})`;
+      countHeader.textContent = `${filtered.length} ROOM AKTIF`;
     }
 
     if (filtered.length === 0) {
-      listEl.innerHTML = `<div style="color:#94a3b8;font-size:0.84rem;padding:16px;text-align:center;">Belum ada room publik tersedia. Buat room baru di atas!</div>`;
+      listEl.innerHTML = `<div class="mp-empty-state">Belum ada room publik yang terbuka. Klik <strong>+ BUAT ROOM</strong> untuk memulai balapan!</div>`;
       return;
     }
 
