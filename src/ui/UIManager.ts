@@ -33,6 +33,7 @@ type ScreenName =
   | 'classic_settings'
   | 'mp_browser'
   | 'mp_lobby'
+  | 'mp_track_select'
   | 'race';
 
 export interface UIActions {
@@ -375,6 +376,7 @@ export class UIManager {
     else if (this.screen === 'classic_settings') this.renderClassicSettingsPopup();
     else if (this.screen === 'mp_browser') this.renderMpBrowser();
     else if (this.screen === 'mp_lobby') this.renderMpLobby();
+    else if (this.screen === 'mp_track_select') this.renderMpTrackSelect();
     else if (this.screen === 'race') this.renderRaceHud();
   }
 
@@ -1152,12 +1154,14 @@ export class UIManager {
     this.mp.unsubscribePublicRooms();
     this.mpRaceStarted = false;
     this.screen = 'mp_lobby';
+    this.actions.onShowCatSelect(this.selectedCat);
     this.mp.subscribeRoom(code, (room) => {
       if (!room) {
         this.currentRoom = null;
         this.mpError = 'Room telah ditutup oleh Host.';
         this.screen = 'mp_browser';
         this.mp.leaveRoom();
+        this.actions.onBackToMenu();
         this.render();
         return;
       }
@@ -1182,6 +1186,8 @@ export class UIManager {
       }
       if (this.screen === 'mp_lobby') {
         this.renderMpLobby();
+      } else if (this.screen === 'mp_track_select') {
+        this.renderMpTrackSelect();
       }
     });
     this.renderMpLobby();
@@ -1198,77 +1204,71 @@ export class UIManager {
     const me = room.players?.[this.mp.playerId];
     const isHost = this.mp.isLocalHost();
     const track = getTrackConfig(room.trackIndex || 0);
+    const curCat = getCatConfig(this.selectedCat);
     const allReady = players.length >= 1 && players.every((p) => p.ready || p.isHost);
 
     const slotsHtml = players
       .map((p) => {
         const c = getCatConfig(p.catId);
         return `
-          <div class="lobby-slot ${p.ready ? 'ready' : ''}">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-              <strong style="font-size:0.86rem;display:inline-flex;align-items:center;gap:5px;">
-                ${escapeHtml(p.name)} ${p.isHost ? voxelIcon('crown', 15) : ''}
-              </strong>
-              <span style="font-size:0.72rem;color:${p.ready ? '#4ade80' : '#facc15'};font-weight:800;">${
-                p.ready ? 'SIAP' : 'MEMILIH'
-              }</span>
-            </div>
-            <div style="font-size:0.78rem;color:#cbd5e1;display:flex;align-items:center;gap:6px;">
-              <span style="width:12px;height:12px;border-radius:2px;display:inline-block;background:${c.cssColor};"></span>
-              ${c.name}
-            </div>
+          <div class="mp-mini-slot ${p.ready ? 'ready' : ''}">
+            <span class="mp-mini-dot" style="background:${c.cssColor};"></span>
+            <span class="mp-mini-name">${escapeHtml(p.name)}${p.isHost ? ` ${voxelIcon('crown', 12)}` : ''}</span>
+            <span class="mp-mini-status ${p.ready ? 'ok' : ''}">${p.ready ? 'SIAP' : '...'}</span>
           </div>
         `;
       })
       .join('');
 
-    const trackOpts = TRACKS.map(
-      (t, i) => `<option value="${i}" ${i === (room.trackIndex || 0) ? 'selected' : ''}>${t.level}. ${t.name}</option>`
+    const cards = CATS.map(
+      (c) => `
+      <button class="cat-card ${c.id === this.selectedCat ? 'selected' : ''}" data-pick-cat="${c.id}">
+        <div class="cat-swatch" style="background:${c.cssColor}"></div>
+        <div class="cat-name">${c.name}</div>
+      </button>`
     ).join('');
 
     this.root.innerHTML = `
-      <div class="screen panel-screen">
-        <div class="panel-card interactive">
-          <div class="panel-header">
-            <div>
-              <h2 class="panel-title">${voxelIcon('users', 22)} LOBI: ${escapeHtml(room.name)}</h2>
-              <div style="font-size:0.82rem;color:#cbd5e1;margin-top:4px;">
-                Kode Room: <strong style="color:#facc15;font-size:1rem;">${room.code}</strong>
-                • ${room.isPublic ? 'Publik' : 'Privat'} • ${players.length}/6 Pemain
-              </div>
-            </div>
-            <div style="display:flex;gap:8px;align-items:center;">
-              ${this.renderOnlinePill()}
-              <button class="btn btn-red btn-sm" id="btn-leave-room">Keluar</button>
-            </div>
+      <div class="screen stage-screen">
+        <div class="stage-top-bar interactive">
+          <div class="stage-step-badge">
+            ${voxelIcon('users', 18)}
+            <span>${escapeHtml(room.name)} • KODE: <strong style="color:#ffffff;">${room.code}</strong> (${players.length}/6)</span>
           </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            ${this.renderOnlinePill()}
+            <button class="btn btn-red btn-sm" id="btn-leave-room">Keluar</button>
+          </div>
+        </div>
 
-          <div class="lobby-players">${slotsHtml}</div>
+        <div class="stage-bottom-tray interactive">
+          <div class="mp-mini-roster">${slotsHtml}</div>
 
-          ${this.renderCatPickerInline()}
-
-          <div class="form-row">
-            <div class="field">
-              <div class="section-label">Lintasan Balapan ${isHost ? '(Host)' : '(Dipilih Host)'}</div>
+          <div class="stage-tray-head">
+            <div>
+              <div class="stage-cat-title">${curCat.name} <span style="font-size:0.76rem;color:#38bdf8;font-family:var(--font-body);">• Lintasan: ${track.level}. ${track.name}</span></div>
+              <div class="stage-cat-sub">${curCat.tagline}</div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
               ${
                 isHost
-                  ? `<select class="select" id="lobby-track">${trackOpts}</select>`
-                  : `<div class="input" style="opacity:0.85;">${track.level}. ${track.name}</div>`
+                  ? `<button class="btn btn-sky btn-sm" id="btn-mp-pick-track">${voxelIcon('flag', 16)} PILIH LINTASAN</button>
+                     <button class="btn btn-orange btn-sm" id="btn-start-mp" ${allReady ? '' : 'disabled'}>${voxelIcon('rocket', 16)} MULAI (${players.length})</button>`
+                  : `<button class="btn ${me?.ready ? 'btn-slate' : 'btn-green'} btn-sm" id="btn-toggle-ready">
+                      ${me?.ready ? 'Batal Siap' : `${voxelIcon('check', 16)} SIAP BALAPAN`}
+                    </button>`
               }
             </div>
           </div>
 
-          <div style="display:flex;gap:10px;flex-wrap:wrap;">
-            ${
-              !isHost
-                ? `<button class="btn ${me?.ready ? 'btn-slate' : 'btn-green'}" style="flex:1;" id="btn-toggle-ready">
-                    ${me?.ready ? 'Batal Siap' : `${voxelIcon('check', 18)} SIAP BALAPAN`}
-                  </button>`
-                : `<button class="btn btn-orange" style="flex:1;" id="btn-start-mp" ${allReady ? '' : 'disabled'}>
-                    ${voxelIcon('rocket', 18)} MULAI BALAPAN (${players.length} PEMAIN)
-                  </button>`
-            }
+          <div class="cat-stats-box">
+            <div class="stat-row"><span>Kecepatan</span><div class="stat-bar"><div class="stat-fill" style="width:${curCat.stats.speed * 10}%"></div></div></div>
+            <div class="stat-row"><span>Akselerasi</span><div class="stat-bar"><div class="stat-fill" style="width:${curCat.stats.acceleration * 10}%"></div></div></div>
+            <div class="stat-row"><span>Cakaran</span><div class="stat-bar"><div class="stat-fill" style="width:${curCat.stats.claw * 10}%"></div></div></div>
+            <div class="stat-row"><span>Kendali</span><div class="stat-bar"><div class="stat-fill" style="width:${curCat.stats.handling * 10}%"></div></div></div>
           </div>
+
+          <div class="cat-grid">${cards}</div>
         </div>
       </div>
     `;
@@ -1283,9 +1283,11 @@ export class UIManager {
       this.showHome();
     });
 
-    this.root.querySelector('#lobby-track')?.addEventListener('change', (e) => {
-      const idx = Number((e.target as HTMLSelectElement).value);
-      this.mp.updateTrack(idx);
+    this.root.querySelector('#btn-mp-pick-track')?.addEventListener('click', () => {
+      soundEngine.playClick();
+      this.screen = 'mp_track_select';
+      this.actions.onShowTrackPreview(room.trackIndex || 0);
+      this.render();
     });
 
     this.root.querySelector('#btn-toggle-ready')?.addEventListener('click', () => {
@@ -1297,6 +1299,84 @@ export class UIManager {
       soundEngine.playClick();
       this.mp.startRaceAsHost();
     });
+  }
+
+  /**
+   * Pemilihan Lintasan Multiplayer (gaya identik dengan Classic:
+   * animasi lintasan 3D di atas, thumbnail kecil di bawah!)
+   */
+  private renderMpTrackSelect(): void {
+    const room = this.currentRoom;
+    if (!room) {
+      this.screen = 'mp_lobby';
+      this.render();
+      return;
+    }
+
+    const activeIdx = room.trackIndex || 0;
+    const curTrack = getTrackConfig(activeIdx);
+
+    const thumbsHtml = TRACKS.map((t, i) => {
+      const bgGrad = `linear-gradient(180deg, ${hexToCss(t.skyColor)} 0%, ${hexToCss(t.groundColor)} 100%)`;
+      return `
+        <button class="track-thumb ${i === activeIdx ? 'selected' : ''}" data-mp-track-idx="${i}">
+          <div class="track-thumb-preview" style="background:${bgGrad};">
+            <span class="track-thumb-lvl">LV ${t.level}</span>
+            ${renderTrackMiniSvg(t)}
+          </div>
+          <div class="track-thumb-name">${t.name}</div>
+          <div class="track-thumb-meta">${t.laps} Putaran</div>
+        </button>
+      `;
+    }).join('');
+
+    this.root.innerHTML = `
+      <div class="screen stage-screen">
+        <div class="stage-top-bar interactive">
+          <div class="stage-step-badge">
+            ${voxelIcon('flag', 20)}
+            <span>LOBI ${room.code} • PILIH LINTASAN</span>
+          </div>
+          <button class="btn btn-slate btn-sm" id="btn-mp-track-back">${voxelIcon('back', 16)} Kembali ke Lobi</button>
+        </div>
+
+        <div class="stage-bottom-tray interactive">
+          <div class="stage-tray-head">
+            <div>
+              <div class="stage-cat-title">Level ${curTrack.level} — ${curTrack.name}</div>
+              <div class="stage-cat-sub">${curTrack.subtitle} • ${curTrack.laps} Putaran</div>
+            </div>
+            <button class="btn btn-green" id="btn-mp-track-confirm">
+              ${voxelIcon('check', 18)} GUNAKAN LINTASAN INI
+            </button>
+          </div>
+
+          <div class="track-thumb-strip">${thumbsHtml}</div>
+        </div>
+      </div>
+    `;
+
+    const selectedEl = this.root.querySelector('.track-thumb.selected');
+    selectedEl?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+
+    this.root.querySelectorAll('[data-mp-track-idx]').forEach((el) => {
+      el.addEventListener('click', () => {
+        soundEngine.playClick();
+        const idx = Number(el.getAttribute('data-mp-track-idx'));
+        this.actions.onShowTrackPreview(idx);
+        this.mp.updateTrack(idx);
+      });
+    });
+
+    const returnToLobby = () => {
+      soundEngine.playClick();
+      this.screen = 'mp_lobby';
+      this.actions.onShowCatSelect(this.selectedCat);
+      this.render();
+    };
+
+    this.root.querySelector('#btn-mp-track-back')?.addEventListener('click', returnToLobby);
+    this.root.querySelector('#btn-mp-track-confirm')?.addEventListener('click', returnToLobby);
   }
 
   private bindCatPicker(extra?: (catId: CatId) => void): void {
@@ -1528,7 +1608,7 @@ export class UIManager {
         this.mpRaceStarted = false;
         this.raceResult = null;
         this.screen = 'mp_lobby';
-        this.actions.onBackToMenu();
+        this.actions.onShowCatSelect(this.selectedCat);
         this.render();
       });
 
