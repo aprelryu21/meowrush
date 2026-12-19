@@ -1159,6 +1159,7 @@ export class UIManager {
   private enterMultiplayerLobby(code: string): void {
     this.mp.unsubscribePublicRooms();
     this.mpRaceStarted = false;
+    this.currentRoom = this.mp.getCurrentRoom();
     this.screen = 'mp_lobby';
     this.actions.onShowCatSelect(this.selectedCat);
     this.mp.subscribeRoom(code, (room) => {
@@ -1190,9 +1191,20 @@ export class UIManager {
         });
         return;
       }
+      // Jika Host mengembalikan room ke lobi setelah balapan selesai, semua pemain ikut kembali ke visual pilih kucing!
+      if (room.status === 'lobby' && this.screen === 'race' && this.raceResult) {
+        this.mpRaceStarted = false;
+        this.raceResult = null;
+        this.screen = 'mp_lobby';
+        this.actions.onShowCatSelect(this.selectedCat);
+        this.renderMpLobby();
+        return;
+      }
       if (this.screen === 'mp_lobby') {
+        this.actions.onShowCatSelect(this.selectedCat);
         this.renderMpLobby();
       } else if (this.screen === 'mp_track_select') {
+        this.actions.onShowTrackPreview(room.trackIndex || 0);
         this.renderMpTrackSelect();
       }
     });
@@ -1260,7 +1272,8 @@ export class UIManager {
                 isHost
                   ? `<button class="btn btn-sky btn-sm" id="btn-mp-pick-track">${voxelIcon('flag', 16)} PILIH LINTASAN</button>
                      <button class="btn btn-orange btn-sm" id="btn-start-mp" ${allReady ? '' : 'disabled'}>${voxelIcon('rocket', 16)} MULAI (${players.length})</button>`
-                  : `<button class="btn ${me?.ready ? 'btn-slate' : 'btn-green'} btn-sm" id="btn-toggle-ready">
+                  : `<button class="btn btn-sky btn-sm" id="btn-mp-pick-track">${voxelIcon('flag', 16)} LIHAT LINTASAN</button>
+                     <button class="btn ${me?.ready ? 'btn-slate' : 'btn-green'} btn-sm" id="btn-toggle-ready">
                       ${me?.ready ? 'Batal Siap' : `${voxelIcon('check', 16)} SIAP BALAPAN`}
                     </button>`
               }
@@ -1321,11 +1334,12 @@ export class UIManager {
 
     const activeIdx = room.trackIndex || 0;
     const curTrack = getTrackConfig(activeIdx);
+    const isHost = this.mp.isLocalHost();
 
     const thumbsHtml = TRACKS.map((t, i) => {
       const bgGrad = `linear-gradient(180deg, ${hexToCss(t.skyColor)} 0%, ${hexToCss(t.groundColor)} 100%)`;
       return `
-        <button class="track-thumb ${i === activeIdx ? 'selected' : ''}" data-mp-track-idx="${i}">
+        <button class="track-thumb ${i === activeIdx ? 'selected' : ''}" data-mp-track-idx="${i}" ${isHost ? '' : 'disabled'}>
           <div class="track-thumb-preview" style="background:${bgGrad};">
             <span class="track-thumb-lvl">LV ${t.level}</span>
             ${renderTrackMiniSvg(t)}
@@ -1341,7 +1355,7 @@ export class UIManager {
         <div class="stage-top-bar interactive">
           <div class="stage-step-badge">
             ${voxelIcon('flag', 20)}
-            <span>LOBI ${room.code} • PILIH LINTASAN</span>
+            <span>LOBI ${room.code} • ${isHost ? 'PILIH LINTASAN' : 'LINTASAN DIPILIH HOST'}</span>
           </div>
           <button class="btn btn-slate btn-sm" id="btn-mp-track-back">${voxelIcon('back', 16)} Kembali ke Lobi</button>
         </div>
@@ -1353,7 +1367,7 @@ export class UIManager {
               <div class="stage-cat-sub">${curTrack.subtitle} • ${curTrack.laps} Putaran</div>
             </div>
             <button class="btn btn-green" id="btn-mp-track-confirm">
-              ${voxelIcon('check', 18)} GUNAKAN LINTASAN INI
+              ${voxelIcon('check', 18)} ${isHost ? 'GUNAKAN LINTASAN INI' : 'KEMBALI KE PILIH KUCING'}
             </button>
           </div>
 
@@ -1365,14 +1379,16 @@ export class UIManager {
     const selectedEl = this.root.querySelector('.track-thumb.selected');
     selectedEl?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
 
-    this.root.querySelectorAll('[data-mp-track-idx]').forEach((el) => {
-      el.addEventListener('click', () => {
-        soundEngine.playClick();
-        const idx = Number(el.getAttribute('data-mp-track-idx'));
-        this.actions.onShowTrackPreview(idx);
-        this.mp.updateTrack(idx);
+    if (isHost) {
+      this.root.querySelectorAll('[data-mp-track-idx]').forEach((el) => {
+        el.addEventListener('click', () => {
+          soundEngine.playClick();
+          const idx = Number(el.getAttribute('data-mp-track-idx'));
+          this.actions.onShowTrackPreview(idx);
+          this.mp.updateTrack(idx);
+        });
       });
-    });
+    }
 
     const returnToLobby = () => {
       soundEngine.playClick();
