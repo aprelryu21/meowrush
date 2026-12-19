@@ -519,6 +519,38 @@ const CAT_FACE_SVGS: Record<CatId, string> = {
     <rect x="9" y="18" width="6" height="1" fill="#334155"/>
     <rect x="1" y="16" width="4" height="1" fill="#f8fafc"/>
     <rect x="19" y="16" width="4" height="1" fill="#f8fafc"/>
+  `,
+  rocky: `
+    <rect x="6" y="4" width="12" height="3" fill="#94a3b8"/>
+    <rect x="4" y="7" width="16" height="4" fill="#64748b"/>
+    <rect x="2" y="11" width="20" height="8" fill="#64748b"/>
+    <rect x="4" y="19" width="16" height="3" fill="#475569"/>
+    <rect x="5" y="7" width="6" height="2" fill="#cbd5e1"/>
+    <rect x="15" y="15" width="4" height="3" fill="#475569"/>
+    <rect x="4" y="9" width="16" height="2" fill="#ef4444"/>
+    <rect x="6" y="12" width="4" height="4" fill="#ffffff"/>
+    <rect x="7" y="13" width="2" height="2" fill="#0f172a"/>
+    <rect x="14" y="12" width="4" height="4" fill="#ffffff"/>
+    <rect x="15" y="13" width="2" height="2" fill="#0f172a"/>
+    <rect x="10" y="17" width="4" height="1" fill="#0f172a"/>
+  `,
+  dora: `
+    <rect x="4" y="3" width="16" height="16" fill="#0ea5e9"/>
+    <rect x="3" y="5" width="18" height="12" fill="#0ea5e9"/>
+    <rect x="5" y="8" width="14" height="11" fill="#ffffff"/>
+    <rect x="7" y="5" width="4" height="5" fill="#ffffff"/>
+    <rect x="13" y="5" width="4" height="5" fill="#ffffff"/>
+    <rect x="9" y="7" width="2" height="2" fill="#0f172a"/>
+    <rect x="13" y="7" width="2" height="2" fill="#0f172a"/>
+    <rect x="10" y="10" width="4" height="3" fill="#ef4444"/>
+    <rect x="11" y="13" width="2" height="3" fill="#0f172a"/>
+    <rect x="8" y="16" width="8" height="1" fill="#0f172a"/>
+    <rect x="4" y="12" width="4" height="1" fill="#334155"/>
+    <rect x="4" y="14" width="4" height="1" fill="#334155"/>
+    <rect x="16" y="12" width="4" height="1" fill="#334155"/>
+    <rect x="16" y="14" width="4" height="1" fill="#334155"/>
+    <rect x="5" y="19" width="14" height="2" fill="#ef4444"/>
+    <rect x="10" y="20" width="4" height="3" fill="#facc15"/>
   `
 };
 

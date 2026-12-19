@@ -1,4 +1,4 @@
-export type CatId = 'oyen' | 'tuxedo' | 'sphynx' | 'persia' | 'calico' | 'kampung';
+export type CatId = 'oyen' | 'tuxedo' | 'sphynx' | 'persia' | 'calico' | 'kampung' | 'rocky' | 'dora';
 
 export type Difficulty = 'MUDAH' | 'SEDANG' | 'SULIT';
 
