@@ -181,7 +181,50 @@ export class UIManager {
     this.progress = loadArcadeProgress();
     this.selectedCat = this.progress.selectedCat;
     this.selectedArcadeLevel = this.progress.highestUnlocked;
+    document.addEventListener('fullscreenchange', () => this.syncFullscreenButtons());
     this.render();
+  }
+
+  private isFullscreen(): boolean {
+    const doc = document as Document & { webkitFullscreenElement?: Element | null };
+    return Boolean(document.fullscreenElement || doc.webkitFullscreenElement);
+  }
+
+  private toggleFullscreen(): void {
+    const doc = document as Document & {
+      webkitExitFullscreen?: () => Promise<void>;
+      webkitFullscreenElement?: Element | null;
+    };
+    const el = document.documentElement as HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void>;
+    };
+    try {
+      if (this.isFullscreen()) {
+        if (document.exitFullscreen) {
+          document.exitFullscreen().catch(() => {});
+        } else if (doc.webkitExitFullscreen) {
+          doc.webkitExitFullscreen().catch(() => {});
+        }
+      } else {
+        if (el.requestFullscreen) {
+          el.requestFullscreen().catch(() => {});
+        } else if (el.webkitRequestFullscreen) {
+          el.webkitRequestFullscreen().catch(() => {});
+        }
+      }
+    } catch {
+      // Ignore fullscreen API restrictions on unsupported devices
+    }
+  }
+
+  private syncFullscreenButtons(): void {
+    const active = this.isFullscreen();
+    const html = voxelIcon(active ? 'fullscreen_exit' : 'fullscreen', 20);
+    const title = active ? 'Keluar Layar Penuh' : 'Layar Penuh';
+    this.root.querySelectorAll('[data-fullscreen-btn]').forEach((btn) => {
+      btn.innerHTML = html;
+      btn.setAttribute('title', title);
+    });
   }
 
   public setOnlineStatus(online: boolean, reconnecting: boolean): void {
@@ -359,6 +402,11 @@ export class UIManager {
           </div>
           <div class="top-badges">
             ${this.renderOnlinePill()}
+            <button class="icon-btn" id="btn-fullscreen-home" data-fullscreen-btn title="${
+              this.isFullscreen() ? 'Keluar Layar Penuh' : 'Layar Penuh'
+            }">
+              ${voxelIcon(this.isFullscreen() ? 'fullscreen_exit' : 'fullscreen', 20)}
+            </button>
             <button class="icon-btn" id="btn-settings" title="Setelan">
               ${voxelIcon('settings', 22)}
             </button>
@@ -384,6 +432,11 @@ export class UIManager {
       </div>
       ${this.settingsOpen ? this.renderSettingsModalHtml() : ''}
     `;
+
+    this.root.querySelector('#btn-fullscreen-home')?.addEventListener('click', () => {
+      soundEngine.playClick();
+      this.toggleFullscreen();
+    });
 
     this.root.querySelector('#btn-settings')?.addEventListener('click', () => {
       soundEngine.playClick();
@@ -1225,6 +1278,11 @@ export class UIManager {
 
           <div class="hud-right-group interactive">
             <svg class="minimap-svg" id="hud-minimap" viewBox="0 0 100 100"></svg>
+            <button class="icon-btn" id="btn-fullscreen-hud" data-fullscreen-btn title="${
+              this.isFullscreen() ? 'Keluar Layar Penuh' : 'Layar Penuh'
+            }">
+              ${voxelIcon(this.isFullscreen() ? 'fullscreen_exit' : 'fullscreen', 20)}
+            </button>
             <button class="icon-btn" id="btn-pause" title="Jeda">${voxelIcon('pause', 20)}</button>
           </div>
         </div>
@@ -1277,6 +1335,11 @@ export class UIManager {
       banner: this.root.querySelector<HTMLElement>('#hud-banner'),
       minimap: this.root.querySelector<SVGSVGElement>('#hud-minimap')
     };
+
+    this.root.querySelector('#btn-fullscreen-hud')?.addEventListener('click', () => {
+      soundEngine.playClick();
+      this.toggleFullscreen();
+    });
 
     this.root.querySelector('#btn-pause')?.addEventListener('click', () => {
       soundEngine.playClick();

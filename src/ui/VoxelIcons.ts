@@ -42,7 +42,9 @@ export type VoxelIconName =
   | 'ps_circle'
   | 'ps_cross'
   | 'reset'
-  | 'save';
+  | 'save'
+  | 'fullscreen'
+  | 'fullscreen_exit';
 
 const ICON_PATHS: Record<VoxelIconName, string> = {
   trophy: `
@@ -367,6 +369,26 @@ const ICON_PATHS: Record<VoxelIconName, string> = {
     <rect x="7" y="4" width="8" height="6" fill="#f8fafc"/>
     <rect x="11" y="5" width="2" height="4" fill="#0f172a"/>
     <rect x="7" y="13" width="10" height="6" fill="#dcfce7"/>
+  `,
+  fullscreen: `
+    <rect x="3" y="3" width="7" height="3" fill="#f8fafc"/>
+    <rect x="3" y="3" width="3" height="7" fill="#f8fafc"/>
+    <rect x="14" y="3" width="7" height="3" fill="#f8fafc"/>
+    <rect x="18" y="3" width="3" height="7" fill="#f8fafc"/>
+    <rect x="3" y="18" width="7" height="3" fill="#f8fafc"/>
+    <rect x="3" y="14" width="3" height="7" fill="#f8fafc"/>
+    <rect x="14" y="18" width="7" height="3" fill="#f8fafc"/>
+    <rect x="18" y="14" width="3" height="7" fill="#f8fafc"/>
+  `,
+  fullscreen_exit: `
+    <rect x="3" y="7" width="7" height="3" fill="#facc15"/>
+    <rect x="7" y="3" width="3" height="7" fill="#facc15"/>
+    <rect x="14" y="7" width="7" height="3" fill="#facc15"/>
+    <rect x="14" y="3" width="3" height="7" fill="#facc15"/>
+    <rect x="3" y="14" width="7" height="3" fill="#facc15"/>
+    <rect x="7" y="14" width="3" height="7" fill="#facc15"/>
+    <rect x="14" y="14" width="7" height="3" fill="#facc15"/>
+    <rect x="14" y="14" width="3" height="7" fill="#facc15"/>
   `
 };
 
