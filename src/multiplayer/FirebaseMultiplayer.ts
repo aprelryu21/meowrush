@@ -210,7 +210,7 @@ export class FirebaseMultiplayer {
             continue;
           }
 
-          if (room.isPublic && (room.status === 'waiting' || room.status === 'lobby') && playersCount < (room.maxPlayers || 6)) {
+          if (room.isPublic && (room.status === 'waiting' || room.status === 'lobby')) {
             activePublic.push({
               ...room,
               code,

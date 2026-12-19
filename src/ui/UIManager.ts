@@ -401,7 +401,6 @@ export class UIManager {
             <p class="game-subtitle">Adu Cepat Para Kucing Juara!</p>
           </div>
           <div class="top-badges">
-            ${this.renderOnlinePill()}
             <button class="icon-btn" id="btn-fullscreen-home" data-fullscreen-btn title="${
               this.isFullscreen() ? 'Keluar Layar Penuh' : 'Layar Penuh'
             }">
@@ -916,47 +915,60 @@ export class UIManager {
   private renderMpBrowser(): void {
     this.root.innerHTML = `
       <div class="screen panel-screen">
-        <div class="panel-card interactive">
+        <div class="panel-card interactive" style="max-width:860px;">
           <div class="panel-header">
-            <h2 class="panel-title">${voxelIcon('globe', 22)} MULTIPLAYER ONLINE (MAKS 6 PEMAIN)</h2>
+            <h2 class="panel-title">${voxelIcon('globe', 22)} MULTIPLAYER ONLINE</h2>
             <div style="display:flex;align-items:center;gap:8px;">
               ${this.renderOnlinePill()}
               <button class="btn btn-slate btn-sm" id="btn-back">${voxelIcon('back', 16)} Kembali</button>
             </div>
           </div>
 
-          <div class="field">
-            <div class="section-label">Nama Pemain</div>
-            <input class="input" id="mp-player-name" maxlength="18" value="${escapeHtml(this.mp.playerName)}" placeholder="APRELRYU-001" />
+          <div class="mp-player-bar">
+            <div style="flex:1;min-width:190px;">
+              <div class="section-label" style="margin-bottom:4px;">Nama Pemain</div>
+              <input class="input" id="mp-player-name" maxlength="18" value="${escapeHtml(this.mp.playerName)}" placeholder="APRELRYU-001" />
+            </div>
+            <div class="mp-cap-badge">
+              ${voxelIcon('users', 18)}
+              <span>Hingga 6 Pemain / Room</span>
+            </div>
           </div>
 
           ${this.mpError ? `<div class="error-msg">${voxelIcon('warning', 16)} ${escapeHtml(this.mpError)}</div>` : ''}
 
           <div class="mp-grid">
             <div class="mp-box">
-              <div class="section-label">Buat Room Baru</div>
+              <div class="section-label" style="margin:0;">Buat Room Baru</div>
               <input class="input" id="mp-room-name" maxlength="26" value="${escapeHtml(this.mpRoomName)}" placeholder="Nama Room (opsional)" />
-              <select class="select" id="mp-room-vis">
-                <option value="public" ${this.mpIsPublic ? 'selected' : ''}>Room Publik (Tampil di Daftar)</option>
-                <option value="private" ${!this.mpIsPublic ? 'selected' : ''}>Room Privat (Hanya Kode)</option>
-              </select>
-              <button class="btn btn-purple btn-sm" id="btn-create-room">${voxelIcon('plus', 16)} Buat Room</button>
-
-              <div class="section-label" style="margin-top:8px;">Gabung Pakai Kode Room</div>
-              <div style="display:flex;gap:6px;">
-                <input class="input" id="mp-join-code" maxlength="6" value="${escapeHtml(this.mpJoinCode)}" placeholder="Contoh: MEOW5" style="text-transform:uppercase;" />
-                <button class="btn btn-sky btn-sm" id="btn-join-code">Gabung</button>
+              <div style="display:flex;gap:8px;">
+                <select class="select" id="mp-room-vis" style="flex:1;">
+                  <option value="public" ${this.mpIsPublic ? 'selected' : ''}>Room Publik</option>
+                  <option value="private" ${!this.mpIsPublic ? 'selected' : ''}>Room Privat</option>
+                </select>
+                <button class="btn btn-purple btn-sm" id="btn-create-room">${voxelIcon('plus', 16)} Buat Room</button>
               </div>
             </div>
 
             <div class="mp-box">
-              <div class="section-label">Daftar Room Publik Real-Time</div>
-              <div style="position:relative;">
-                <input class="input" id="mp-room-search" value="${escapeHtml(this.roomSearch)}" placeholder="Cari nama room atau kode..." style="padding-left:34px;" />
-                <span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);pointer-events:none;">${voxelIcon('search', 16)}</span>
+              <div class="section-label" style="margin:0;">Gabung Pakai Kode Room</div>
+              <div style="font-size:0.78rem;color:#94a3b8;">Masukkan kode 5 karakter dari temanmu untuk langsung masuk lobi.</div>
+              <div style="display:flex;gap:8px;margin-top:auto;">
+                <input class="input" id="mp-join-code" maxlength="6" value="${escapeHtml(this.mpJoinCode)}" placeholder="KODE ROOM (cth: MEOW5)" style="text-transform:uppercase;flex:1;" />
+                <button class="btn btn-sky btn-sm" id="btn-join-code">Gabung</button>
               </div>
-              <div class="room-list" id="mp-public-list"></div>
             </div>
+          </div>
+
+          <div class="mp-box">
+            <div class="mp-rooms-head">
+              <div class="section-label" style="margin:0;" id="mp-rooms-count">Daftar Room Publik (${this.publicRooms.length})</div>
+              <div style="position:relative;width:min(280px,100%);">
+                <input class="input" id="mp-room-search" value="${escapeHtml(this.roomSearch)}" placeholder="Cari nama room / kode..." style="padding:7px 10px 7px 32px;font-size:0.84rem;" />
+                <span style="position:absolute;left:9px;top:50%;transform:translateY(-50%);pointer-events:none;">${voxelIcon('search', 15)}</span>
+              </div>
+            </div>
+            <div class="room-list" id="mp-public-list"></div>
           </div>
         </div>
       </div>
@@ -1030,22 +1042,46 @@ export class UIManager {
       );
     });
 
+    const countHeader = this.root.querySelector('#mp-rooms-count');
+    if (countHeader) {
+      countHeader.textContent = `Daftar Room Publik (${filtered.length})`;
+    }
+
     if (filtered.length === 0) {
-      listEl.innerHTML = `<div style="color:#94a3b8;font-size:0.84rem;padding:12px;text-align:center;">Belum ada room publik tersedia. Buat room baru sekarang!</div>`;
+      listEl.innerHTML = `<div style="color:#94a3b8;font-size:0.84rem;padding:16px;text-align:center;">Belum ada room publik tersedia. Buat room baru di atas!</div>`;
       return;
     }
 
     listEl.innerHTML = filtered
       .map((r) => {
         const count = Object.keys(r.players || {}).length;
+        const maxP = r.maxPlayers || 6;
         const tr = getTrackConfig(r.trackIndex || 0);
+        const isFull = count >= maxP;
+        const dots = Array.from({ length: maxP }, (_, idx) =>
+          `<span class="slot-dot ${idx < count ? 'filled' : ''}"></span>`
+        ).join('');
         return `
           <div class="room-item">
-            <div>
-              <div style="font-weight:800;font-size:0.88rem;">${escapeHtml(r.name)} <span style="color:#facc15;">[${r.code}]</span></div>
-              <div style="font-size:0.74rem;color:#cbd5e1;">${tr.name} • ${count}/${r.maxPlayers || 6} Pemain</div>
+            <div style="min-width:0;flex:1;">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <strong style="font-size:0.92rem;">${escapeHtml(r.name)}</strong>
+                <span class="room-code-tag">${r.code}</span>
+              </div>
+              <div style="font-size:0.75rem;color:#cbd5e1;margin-top:3px;">
+                Host: ${escapeHtml(r.hostName)} • Lintasan: ${tr.name}
+              </div>
             </div>
-            <button class="btn btn-green btn-sm" data-join-public="${r.code}">Gabung</button>
+            <div class="room-players-pill">
+              <div style="display:flex;align-items:center;gap:5px;font-weight:800;font-size:0.82rem;color:#fef08a;">
+                ${voxelIcon('users', 15)}
+                <span>${count}/${maxP}</span>
+              </div>
+              <div class="slot-dots">${dots}</div>
+            </div>
+            <button class="btn ${isFull ? 'btn-slate' : 'btn-green'} btn-sm" data-join-public="${r.code}" ${
+              isFull ? 'disabled' : ''
+            }>${isFull ? 'Penuh' : 'Gabung'}</button>
           </div>
         `;
       })
