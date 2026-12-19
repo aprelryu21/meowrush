@@ -1,0 +1,30 @@
+{
+  "rules": {
+    "niskala_rooms": {
+      ".read": true,
+      ".write": true,
+      ".indexOn": ["status", "isPublic", "createdAt", "updatedAt"]
+    },
+    "niskala_sync": {
+      ".read": true,
+      ".write": true
+    },
+    "niskala_meta": {
+      ".read": true,
+      ".write": true
+    },
+    "meowrush_rooms": {
+      ".read": true,
+      ".write": true,
+      ".indexOn": ["status", "isPublic", "createdAt", "updatedAt"]
+    },
+    "meowrush_sync": {
+      ".read": true,
+      ".write": true
+    },
+    "meowrush_meta": {
+      ".read": true,
+      ".write": true
+    }
+  }
+}

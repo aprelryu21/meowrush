@@ -1,0 +1,1433 @@
+import {
+  ArcadeProgress,
+  CatId,
+  Difficulty,
+  HudSnapshot,
+  InputState,
+  MultiplayerRoom,
+  RaceConfig,
+  RaceResult,
+  TrackConfig
+} from '../types';
+import { CATS, getCatConfig } from '../data/cats';
+import { TRACKS, getTrackConfig } from '../data/tracks';
+import { ITEM_MAP } from '../data/items';
+import { soundEngine } from '../audio/SoundEngine';
+import { InputManager } from '../input/InputManager';
+import { FirebaseMultiplayer } from '../multiplayer/FirebaseMultiplayer';
+import {
+  GameSettings,
+  TouchSizeMode,
+  loadArcadeProgress,
+  loadSettings,
+  resetAllProgress,
+  saveArcadeProgress,
+  saveSettings
+} from '../storage/ProgressStore';
+import { voxelIcon } from './VoxelIcons';
+
+type ScreenName =
+  | 'home'
+  | 'cat_select'
+  | 'track_select'
+  | 'classic_settings'
+  | 'mp_browser'
+  | 'mp_lobby'
+  | 'race';
+
+export interface UIActions {
+  onSelectPreviewCat: (catId: CatId) => void;
+  onShowCatSelect: (catId: CatId) => void;
+  onShowTrackPreview: (trackIndex: number) => void;
+  onStartRace: (config: RaceConfig) => void;
+  onBackToMenu: () => void;
+  onTogglePause: (paused: boolean) => void;
+}
+
+const SOCIAL_LINKS = [
+  {
+    name: 'YouTube',
+    url: 'https://youtube.com/aprelryu',
+    svg: '<svg viewBox="0 0 24 24"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31.2 31.2 0 0 0 0 12a31.2 31.2 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31.2 31.2 0 0 0 24 12a31.2 31.2 0 0 0-.5-5.8zM9.6 15.6V8.4l6.3 3.6-6.3 3.6z"/></svg>'
+  },
+  {
+    name: 'Instagram',
+    url: 'https://instagram.com/aprelryu',
+    svg: '<svg viewBox="0 0 24 24"><path d="M12 2.2c3.2 0 3.6 0 4.9.1 1.2.1 1.9.3 2.4.5.6.2 1 .5 1.5 1 .5.5.8.9 1 1.5.2.5.4 1.2.5 2.4.1 1.3.1 1.7.1 4.9s0 3.6-.1 4.9c-.1 1.2-.3 1.9-.5 2.4-.2.6-.5 1-1 1.5-.5.5-.9.8-1.5 1-.5.2-1.2.4-2.4.5-1.3.1-1.7.1-4.9.1s-3.6 0-4.9-.1c-1.2-.1-1.9-.3-2.4-.5a4 4 0 0 1-1.5-1 4 4 0 0 1-1-1.5c-.2-.5-.4-1.2-.5-2.4C2.2 15.6 2.2 15.2 2.2 12s0-3.6.1-4.9c.1-1.2.3-1.9.5-2.4.2-.6.5-1 1-1.5.5-.5.9-.8 1.5-1 .5-.2 1.2-.4 2.4-.5C8.4 2.2 8.8 2.2 12 2.2zm0 3.6a6.2 6.2 0 1 0 0 12.4 6.2 6.2 0 0 0 0-12.4zm0 10.2a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm6.4-11.8a1.4 1.4 0 1 0 0 2.9 1.4 1.4 0 0 0 0-2.9z"/></svg>'
+  },
+  {
+    name: 'Threads',
+    url: 'https://www.threads.com/@aprelryu',
+    svg: '<svg viewBox="0 0 24 24"><path d="M12.2 2C6.5 2 2.5 5.9 2.5 12s4 10 9.7 10c4.8 0 8.2-2.6 9.1-6.5h-2.5c-.7 2.5-3 4.2-6.6 4.2-4.3 0-7.2-3-7.2-7.7s2.9-7.7 7.2-7.7c4.1 0 6.8 2.5 7 6.3.1 2-.7 3.2-2 3.2-.9 0-1.4-.6-1.4-1.8V8.1h-2.3v1.1c-.7-.8-1.7-1.3-3-1.3-2.5 0-4.3 1.9-4.3 4.4s1.8 4.4 4.3 4.4c1.5 0 2.6-.6 3.3-1.6.5 1 1.5 1.6 2.9 1.6 2.7 0 4.5-2.2 4.4-5.7C21.2 5.4 17.5 2 12.2 2zm-.8 12.5c-1.4 0-2.3-1-2.3-2.3s.9-2.3 2.3-2.3 2.3 1 2.3 2.3-.9 2.3-2.3 2.3z"/></svg>'
+  },
+  {
+    name: 'TikTok',
+    url: 'https://tiktok.com/@aprelryu',
+    svg: '<svg viewBox="0 0 24 24"><path d="M19.6 6.7a4.9 4.9 0 0 1-3.9-4.7h-3.4v13.6a2.9 2.9 0 1 1-2-2.8V9.3a6.3 6.3 0 1 0 5.4 6.2V8.8a8.2 8.2 0 0 0 4.8 1.5V6.9c-.3 0-.6-.1-.9-.2z"/></svg>'
+  },
+  {
+    name: 'Lynk.id',
+    url: 'https://lynk.id/aprelryu',
+    svg: '<svg viewBox="0 0 24 24"><path d="M10.6 13.4a1 1 0 0 1 0-1.4l3.4-3.4a3 3 0 1 1 4.2 4.2l-2.3 2.3a3 3 0 0 1-4.2 0 1 1 0 1 1 1.4-1.4 1 1 0 0 0 1.4 0l2.3-2.3a1 1 0 1 0-1.4-1.4l-3.4 3.4a1 1 0 0 1-1.4 0zm2.8-2.8a1 1 0 0 1 0 1.4L10 15.4a3 3 0 1 1-4.2-4.2l2.3-2.3a3 3 0 0 1 4.2 0 1 1 0 1 1-1.4 1.4 1 1 0 0 0-1.4 0l-2.3 2.3a1 1 0 1 0 1.4 1.4l3.4-3.4a1 1 0 0 1 1.4 0z"/></svg>'
+  }
+];
+
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function formatTime(sec: number): string {
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  const ms = Math.floor((sec % 1) * 100);
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(ms).padStart(2, '0')}`;
+}
+
+function hexToCss(hex: number): string {
+  return '#' + hex.toString(16).padStart(6, '0');
+}
+
+function renderTrackMiniSvg(track: TrackConfig): string {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  for (const p of track.controlPoints) {
+    if (p.x < minX) minX = p.x;
+    if (p.x > maxX) maxX = p.x;
+    if (p.z < minZ) minZ = p.z;
+    if (p.z > maxZ) maxZ = p.z;
+  }
+  const spanX = Math.max(1, maxX - minX);
+  const spanZ = Math.max(1, maxZ - minZ);
+  const pts = track.controlPoints
+    .map((p) => {
+      const x = 12 + ((p.x - minX) / spanX) * 76;
+      const y = 12 + ((p.z - minZ) / spanZ) * 76;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(' ');
+  return `<svg class="track-thumb-svg" viewBox="0 0 100 100" aria-hidden="true">
+    <polygon points="${pts}" fill="none" stroke="${hexToCss(track.curbColorA)}" stroke-width="11" stroke-linejoin="round" />
+    <polygon points="${pts}" fill="none" stroke="${hexToCss(track.roadColor)}" stroke-width="6" stroke-linejoin="round" />
+  </svg>`;
+}
+
+export class UIManager {
+  private root: HTMLElement;
+  private input: InputManager;
+  private mp: FirebaseMultiplayer;
+  private actions: UIActions;
+
+  private screen: ScreenName = 'home';
+  private flowMode: 'arcade' | 'classic' = 'arcade';
+  private progress: ArcadeProgress;
+  private selectedCat: CatId;
+  private selectedArcadeLevel: number;
+
+  private classicTrack = 0;
+  private classicRacers = 6;
+  private classicDifficulty: Difficulty = 'MUDAH';
+
+  private onlineStatus: 'online' | 'reconnecting' | 'offline' = 'online';
+  private publicRooms: MultiplayerRoom[] = [];
+  private roomSearch = '';
+  private mpError = '';
+  private mpRoomName = '';
+  private mpIsPublic = true;
+  private mpJoinCode = '';
+  private currentRoom: MultiplayerRoom | null = null;
+  private mpRaceStarted = false;
+
+  private paused = false;
+  private raceResult: RaceResult | null = null;
+  private lastHudItemKey = '';
+
+  // Settings popup state
+  private settingsOpen = false;
+  private draftSettings: GameSettings = loadSettings();
+  private confirmReset = false;
+  private settingsNotice = '';
+
+  private hudEls: {
+    rank?: HTMLElement | null;
+    lap?: HTMLElement | null;
+    speed?: HTMLElement | null;
+    itemIcon?: HTMLElement | null;
+    itemName?: HTMLElement | null;
+    zoomiesFill?: HTMLElement | null;
+    zoomiesText?: HTMLElement | null;
+    clawBadge?: HTMLElement | null;
+    countdown?: HTMLElement | null;
+    banner?: HTMLElement | null;
+    minimap?: SVGSVGElement | null;
+  } = {};
+
+  constructor(
+    root: HTMLElement,
+    input: InputManager,
+    mp: FirebaseMultiplayer,
+    actions: UIActions
+  ) {
+    this.root = root;
+    this.input = input;
+    this.mp = mp;
+    this.actions = actions;
+
+    this.progress = loadArcadeProgress();
+    this.selectedCat = this.progress.selectedCat;
+    this.selectedArcadeLevel = this.progress.highestUnlocked;
+    this.render();
+  }
+
+  public setOnlineStatus(online: boolean, reconnecting: boolean): void {
+    this.onlineStatus = reconnecting ? 'reconnecting' : online ? 'online' : 'offline';
+    const badge = this.root.querySelector('.online-pill');
+    if (badge) {
+      badge.className = `online-pill ${this.onlineStatus === 'online' ? '' : this.onlineStatus}`;
+      badge.textContent =
+        this.onlineStatus === 'reconnecting'
+          ? '● MENYAMBUNG...'
+          : this.onlineStatus === 'online'
+          ? '● ONLINE'
+          : '● OFFLINE';
+    }
+  }
+
+  public refreshProgress(): void {
+    this.progress = loadArcadeProgress();
+    this.selectedArcadeLevel = this.progress.highestUnlocked;
+  }
+
+  public showHome(): void {
+    this.mp.unsubscribePublicRooms();
+    this.paused = false;
+    this.raceResult = null;
+    this.mpRaceStarted = false;
+    this.screen = 'home';
+    this.input.setPlaying(false);
+    this.actions.onBackToMenu();
+    this.actions.onSelectPreviewCat(this.selectedCat);
+    this.render();
+  }
+
+  public showPause(paused: boolean): void {
+    if (this.screen !== 'race' || this.raceResult) return;
+    this.paused = paused;
+    this.actions.onTogglePause(paused);
+    this.renderRaceOverlay();
+  }
+
+  public showRaceResult(result: RaceResult): void {
+    this.raceResult = result;
+    this.paused = false;
+    this.input.setPlaying(false);
+    this.refreshProgress();
+    this.renderRaceOverlay();
+  }
+
+  public updateHud(hud: HudSnapshot): void {
+    if (this.screen !== 'race') return;
+    if (this.hudEls.rank) this.hudEls.rank.textContent = `${hud.rank}/${hud.totalRacers}`;
+    if (this.hudEls.lap) this.hudEls.lap.textContent = `${hud.lap}/${hud.totalLaps}`;
+    if (this.hudEls.speed) this.hudEls.speed.textContent = `${hud.speedKmh}`;
+    if (this.hudEls.zoomiesFill) this.hudEls.zoomiesFill.style.width = `${hud.zoomies}%`;
+    if (this.hudEls.zoomiesText) {
+      this.hudEls.zoomiesText.textContent =
+        hud.catnipTimer > 0 ? `CATNIP ${hud.catnipTimer}s` : `ZOOMIES ${hud.zoomies}%`;
+    }
+    if (this.hudEls.clawBadge) {
+      this.hudEls.clawBadge.textContent = hud.clawReady ? 'CAKAR SIAP' : `CAKAR ${hud.clawCooldown}s`;
+    }
+
+    const itemKey = hud.item ?? 'none';
+    if (itemKey !== this.lastHudItemKey && this.hudEls.itemIcon && this.hudEls.itemName) {
+      this.lastHudItemKey = itemKey;
+      if (hud.item) {
+        const cfg = ITEM_MAP[hud.item];
+        this.hudEls.itemIcon.innerHTML = voxelIcon(cfg.iconName, 26);
+        this.hudEls.itemName.textContent = cfg.name;
+      } else {
+        this.hudEls.itemIcon.innerHTML = voxelIcon('bubble', 26);
+        this.hudEls.itemName.textContent = 'Kosong';
+      }
+    }
+
+    if (this.hudEls.countdown) {
+      this.hudEls.countdown.textContent = hud.countdown > 0 ? String(hud.countdown) : '';
+    }
+    if (this.hudEls.banner) {
+      if (hud.wrongWay) {
+        this.hudEls.banner.textContent = 'ARAH TERBALIK!';
+        this.hudEls.banner.style.color = '#ef4444';
+      } else {
+        this.hudEls.banner.textContent = hud.bannerText;
+        this.hudEls.banner.style.color = hud.bannerColor;
+      }
+    }
+
+    if (this.hudEls.minimap) {
+      const pts = hud.minimapPoints
+        .map((p) => `${(p.x * 100).toFixed(1)},${(p.y * 100).toFixed(1)}`)
+        .join(' ');
+      const dots = hud.minimapRacers
+        .map(
+          (r) =>
+            `<rect x="${(r.x * 100 - (r.isPlayer ? 4 : 3)).toFixed(1)}" y="${(
+              r.y * 100 -
+              (r.isPlayer ? 4 : 3)
+            ).toFixed(1)}" width="${r.isPlayer ? 8 : 6}" height="${r.isPlayer ? 8 : 6}" fill="${
+              r.color
+            }" stroke="#0f172a" stroke-width="1.2" />`
+        )
+        .join('');
+      this.hudEls.minimap.innerHTML = `<polygon points="${pts}" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="4" stroke-linejoin="miter" />${dots}`;
+    }
+  }
+
+  private renderOnlinePill(): string {
+    const cls = this.onlineStatus === 'online' ? '' : this.onlineStatus;
+    const text =
+      this.onlineStatus === 'reconnecting'
+        ? '● MENYAMBUNG...'
+        : this.onlineStatus === 'online'
+        ? '● ONLINE'
+        : '● OFFLINE';
+    return `<span class="online-pill ${cls}">${text}</span>`;
+  }
+
+  private renderCatPickerInline(): string {
+    const cur = getCatConfig(this.selectedCat);
+    const cards = CATS.map(
+      (c) => `
+      <button class="cat-card ${c.id === this.selectedCat ? 'selected' : ''}" data-pick-cat="${c.id}">
+        <div class="cat-swatch" style="background:${c.cssColor}"></div>
+        <div class="cat-name">${c.name}</div>
+      </button>`
+    ).join('');
+
+    return `
+      <div>
+        <div class="section-label">Pilih Kucing Voxel (${cur.name} — ${cur.tagline})</div>
+        <div class="cat-grid">${cards}</div>
+        <div class="cat-stats-box" style="margin-top:8px;">
+          <div class="stat-row"><span>Kecepatan</span><div class="stat-bar"><div class="stat-fill" style="width:${cur.stats.speed * 10}%"></div></div></div>
+          <div class="stat-row"><span>Akselerasi</span><div class="stat-bar"><div class="stat-fill" style="width:${cur.stats.acceleration * 10}%"></div></div></div>
+          <div class="stat-row"><span>Cakaran</span><div class="stat-bar"><div class="stat-fill" style="width:${cur.stats.claw * 10}%"></div></div></div>
+          <div class="stat-row"><span>Kendali</span><div class="stat-bar"><div class="stat-fill" style="width:${cur.stats.handling * 10}%"></div></div></div>
+        </div>
+      </div>
+    `;
+  }
+
+  private render(): void {
+    if (this.screen === 'home') this.renderHome();
+    else if (this.screen === 'cat_select') this.renderCatSelect();
+    else if (this.screen === 'track_select') this.renderTrackSelect();
+    else if (this.screen === 'classic_settings') this.renderClassicSettingsPopup();
+    else if (this.screen === 'mp_browser') this.renderMpBrowser();
+    else if (this.screen === 'mp_lobby') this.renderMpLobby();
+    else if (this.screen === 'race') this.renderRaceHud();
+  }
+
+  private renderHome(): void {
+    const completedCount = Object.keys(this.progress.completedLevels).length;
+    const socials = SOCIAL_LINKS.map(
+      (s) =>
+        `<a class="social-link" href="${s.url}" target="_blank" rel="noopener noreferrer" title="${s.name}" aria-label="${s.name}">${s.svg}</a>`
+    ).join('');
+
+    this.root.innerHTML = `
+      <div class="screen home-screen">
+        <div class="home-top interactive">
+          <div class="home-top-spacer"></div>
+          <div class="brand-hero">
+            <div class="logo-emblem-row">
+              ${voxelIcon('paw', 34)}
+              <h1 class="game-logo">
+                <span class="logo-meow">MEOW</span>
+                <span class="logo-rush">RUSH</span>
+              </h1>
+              ${voxelIcon('bolt', 32)}
+            </div>
+            <div class="logo-speed-bar"></div>
+            <p class="game-subtitle">Adu Cepat Para Kucing Juara!</p>
+          </div>
+          <div class="top-badges">
+            ${this.renderOnlinePill()}
+            <button class="icon-btn" id="btn-settings" title="Setelan">
+              ${voxelIcon('settings', 22)}
+            </button>
+            <button class="icon-btn" id="btn-mute" title="Suara">
+              ${voxelIcon(soundEngine.isMuted() ? 'sound_off' : 'sound_on', 22)}
+            </button>
+          </div>
+        </div>
+
+        <div class="home-deck interactive">
+          <div class="arcade-row">
+            <button class="btn btn-orange" id="btn-arcade">${voxelIcon('trophy', 20)} ARCADE</button>
+            <button class="btn btn-green" id="btn-continue">${voxelIcon('play', 20)} LANJUTKAN (${completedCount}/15)</button>
+          </div>
+          <button class="btn btn-sky" id="btn-classic">${voxelIcon('flag', 20)} CLASSIC (MAIN BEBAS)</button>
+          <button class="btn btn-purple" id="btn-mp">${voxelIcon('globe', 20)} MULTIPLAYER ONLINE</button>
+        </div>
+
+        <div class="home-footer interactive">
+          <div class="credit-text">DIBUAT OLEH APRELRYU</div>
+          <div class="social-links">${socials}</div>
+        </div>
+      </div>
+      ${this.settingsOpen ? this.renderSettingsModalHtml() : ''}
+    `;
+
+    this.root.querySelector('#btn-settings')?.addEventListener('click', () => {
+      soundEngine.playClick();
+      this.draftSettings = loadSettings();
+      this.confirmReset = false;
+      this.settingsNotice = '';
+      this.settingsOpen = true;
+      this.renderHome();
+    });
+
+    if (this.settingsOpen) {
+      this.bindSettingsModalEvents();
+    }
+
+    this.root.querySelector('#btn-mute')?.addEventListener('click', () => {
+      soundEngine.toggleMute();
+      soundEngine.playClick();
+      this.renderHome();
+    });
+
+    this.root.querySelector('#btn-arcade')?.addEventListener('click', () => {
+      soundEngine.playClick();
+      this.flowMode = 'arcade';
+      this.screen = 'cat_select';
+      this.actions.onShowCatSelect(this.selectedCat);
+      this.render();
+    });
+
+    this.root.querySelector('#btn-continue')?.addEventListener('click', () => {
+      soundEngine.playClick();
+      const lvl = Math.min(15, this.progress.highestUnlocked);
+      this.launchRace({
+        mode: 'arcade',
+        trackIndex: lvl - 1,
+        playerCat: this.selectedCat,
+        racerCount: 6,
+        difficulty: getTrackConfig(lvl - 1).aiDifficulty,
+        arcadeLevel: lvl
+      });
+    });
+
+    this.root.querySelector('#btn-classic')?.addEventListener('click', () => {
+      soundEngine.playClick();
+      this.flowMode = 'classic';
+      this.screen = 'cat_select';
+      this.actions.onShowCatSelect(this.selectedCat);
+      this.render();
+    });
+
+    this.root.querySelector('#btn-mp')?.addEventListener('click', async () => {
+      soundEngine.playClick();
+      this.mpError = '';
+      this.screen = 'mp_browser';
+      this.render();
+      await this.mp.ensureDefaultPlayerName();
+      this.mp.subscribePublicRooms((rooms) => {
+        this.publicRooms = rooms;
+        if (this.screen === 'mp_browser') this.updatePublicRoomListDom();
+      });
+      if (this.screen === 'mp_browser') {
+        const nameInput = this.root.querySelector('#mp-player-name') as HTMLInputElement | null;
+        if (nameInput && !nameInput.value) nameInput.value = this.mp.playerName;
+      }
+    });
+  }
+
+  private renderSettingsModalHtml(): string {
+    const s = this.draftSettings;
+    return `
+      <div class="overlay-modal">
+        <div class="modal-box" style="max-width:480px;text-align:left;">
+          <div class="panel-header" style="padding-bottom:8px;">
+            <h2 class="panel-title">${voxelIcon('settings', 20)} SETELAN</h2>
+            <button class="close-x-btn" id="btn-settings-close" title="Tutup" aria-label="Tutup">
+              ${voxelIcon('close', 18)}
+            </button>
+          </div>
+
+          <div class="settings-section">
+            <div class="section-label" style="margin:0;">Pengaturan Volume</div>
+            <div class="slider-row">
+              <div class="slider-head">
+                <span>Volume Musik</span>
+                <span id="set-music-val" style="color:#facc15;">${s.musicVolume}%</span>
+              </div>
+              <input type="range" class="voxel-range" id="set-music-range" min="0" max="100" value="${s.musicVolume}" />
+            </div>
+            <div class="slider-row">
+              <div class="slider-head">
+                <span>Volume Efek Suara</span>
+                <span id="set-sfx-val" style="color:#38bdf8;">${s.sfxVolume}%</span>
+              </div>
+              <input type="range" class="voxel-range" id="set-sfx-range" min="0" max="100" value="${s.sfxVolume}" />
+            </div>
+          </div>
+
+          <div class="settings-section">
+            <div class="section-label" style="margin:0;">Pengaturan Tombol & Kontroler</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+              <span style="font-size:0.84rem;font-weight:700;">Gas Otomatis (HP)</span>
+              <button class="btn btn-sm ${s.autoGasTouch ? 'btn-green' : 'btn-slate'}" id="set-autogas">
+                ${s.autoGasTouch ? 'NYALA' : 'MATI (MANUAL)'}
+              </button>
+            </div>
+            <div>
+              <div style="font-size:0.78rem;color:#cbd5e1;font-weight:700;margin-bottom:6px;">Ukuran Tombol Sentuh</div>
+              <div class="chip-row-3">
+                ${(['KECIL', 'SEDANG', 'BESAR'] as TouchSizeMode[])
+                  .map(
+                    (sz) =>
+                      `<button class="voxel-chip ${s.touchSize === sz ? 'selected' : ''}" data-touch-size="${sz}" style="font-size:0.78rem;padding:8px 6px;">${sz}</button>`
+                  )
+                  .join('')}
+              </div>
+            </div>
+            <div style="font-size:0.74rem;color:#94a3b8;line-height:1.45;">
+              Kontroler PS: Segitiga = Nitro • Kotak = Item • Bulat = Cakar • X = Lompat • Bawah = Rem
+            </div>
+          </div>
+
+          <div class="settings-section">
+            <div class="section-label" style="margin:0;">Data Progres</div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+              <span style="font-size:0.78rem;color:#cbd5e1;">Hapus progres Arcade & nama tersimpan</span>
+              <button class="btn btn-red btn-sm" id="set-reset-data">
+                ${voxelIcon('reset', 16)} ${this.confirmReset ? 'KLIK LAGI UNTUK HAPUS' : 'RESET DATA'}
+              </button>
+            </div>
+          </div>
+
+          ${this.settingsNotice ? `<div style="color:#4ade80;font-size:0.82rem;font-weight:700;text-align:center;">${escapeHtml(this.settingsNotice)}</div>` : ''}
+
+          <button class="btn btn-green" id="set-save">
+            ${voxelIcon('save', 18)} SIMPAN SETELAN
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  private bindSettingsModalEvents(): void {
+    this.root.querySelector('#btn-settings-close')?.addEventListener('click', () => {
+      soundEngine.playClick();
+      const saved = loadSettings();
+      soundEngine.setVolumes(saved.musicVolume, saved.sfxVolume);
+      this.settingsOpen = false;
+      this.renderHome();
+    });
+
+    this.root.querySelector('#set-music-range')?.addEventListener('input', (e) => {
+      const val = Number((e.target as HTMLInputElement).value);
+      this.draftSettings.musicVolume = val;
+      const lbl = this.root.querySelector('#set-music-val');
+      if (lbl) lbl.textContent = `${val}%`;
+      soundEngine.setVolumes(val, this.draftSettings.sfxVolume);
+    });
+
+    this.root.querySelector('#set-sfx-range')?.addEventListener('input', (e) => {
+      const val = Number((e.target as HTMLInputElement).value);
+      this.draftSettings.sfxVolume = val;
+      const lbl = this.root.querySelector('#set-sfx-val');
+      if (lbl) lbl.textContent = `${val}%`;
+      soundEngine.setVolumes(this.draftSettings.musicVolume, val);
+    });
+
+    this.root.querySelector('#set-autogas')?.addEventListener('click', () => {
+      soundEngine.playClick();
+      this.draftSettings.autoGasTouch = !this.draftSettings.autoGasTouch;
+      this.renderHome();
+    });
+
+    this.root.querySelectorAll('[data-touch-size]').forEach((el) => {
+      el.addEventListener('click', () => {
+        soundEngine.playClick();
+        this.draftSettings.touchSize = el.getAttribute('data-touch-size') as TouchSizeMode;
+        this.renderHome();
+      });
+    });
+
+    this.root.querySelector('#set-reset-data')?.addEventListener('click', () => {
+      soundEngine.playClick();
+      if (!this.confirmReset) {
+        this.confirmReset = true;
+        this.renderHome();
+        return;
+      }
+      this.progress = resetAllProgress();
+      this.selectedCat = this.progress.selectedCat;
+      this.selectedArcadeLevel = 1;
+      this.actions.onSelectPreviewCat(this.selectedCat);
+      this.confirmReset = false;
+      this.settingsNotice = 'Data progres berhasil direset!';
+      this.renderHome();
+    });
+
+    this.root.querySelector('#set-save')?.addEventListener('click', () => {
+      soundEngine.playClick();
+      saveSettings(this.draftSettings);
+      soundEngine.setVolumes(this.draftSettings.musicVolume, this.draftSettings.sfxVolume);
+      this.settingsOpen = false;
+      this.renderHome();
+    });
+  }
+
+  /**
+   * LANGKAH 1: PEMILIHAN KARAKTER
+   * Visual 3D kucing pilihan tampil besar & jelas di bagian atas;
+   * kartu 6 kucing + statistik + tombol Lanjut di bagian bawah.
+   */
+  private renderCatSelect(): void {
+    const cur = getCatConfig(this.selectedCat);
+    const modeLabel = this.flowMode === 'arcade' ? 'ARCADE • LANGKAH 1/2' : 'CLASSIC • LANGKAH 1/3';
+    const cards = CATS.map(
+      (c) => `
+      <button class="cat-card ${c.id === this.selectedCat ? 'selected' : ''}" data-pick-cat="${c.id}">
+        <div class="cat-swatch" style="background:${c.cssColor}"></div>
+        <div class="cat-name">${c.name}</div>
+      </button>`
+    ).join('');
+
+    this.root.innerHTML = `
+      <div class="screen stage-screen">
+        <div class="stage-top-bar interactive">
+          <div class="stage-step-badge">
+            ${voxelIcon(this.flowMode === 'arcade' ? 'trophy' : 'flag', 20)}
+            <span>${modeLabel}: PILIH KUCING</span>
+          </div>
+          <button class="btn btn-slate btn-sm" id="btn-back">${voxelIcon('back', 16)} Kembali</button>
+        </div>
+
+        <div class="stage-bottom-tray interactive">
+          <div class="stage-tray-head">
+            <div>
+              <div class="stage-cat-title">${cur.name}</div>
+              <div class="stage-cat-sub">${cur.tagline}</div>
+            </div>
+            <button class="btn ${this.flowMode === 'arcade' ? 'btn-orange' : 'btn-sky'}" id="btn-next-track">
+              ${voxelIcon('play', 18)} PILIH LINTASAN
+            </button>
+          </div>
+
+          <div class="cat-stats-box">
+            <div class="stat-row"><span>Kecepatan</span><div class="stat-bar"><div class="stat-fill" style="width:${cur.stats.speed * 10}%"></div></div></div>
+            <div class="stat-row"><span>Akselerasi</span><div class="stat-bar"><div class="stat-fill" style="width:${cur.stats.acceleration * 10}%"></div></div></div>
+            <div class="stat-row"><span>Cakaran</span><div class="stat-bar"><div class="stat-fill" style="width:${cur.stats.claw * 10}%"></div></div></div>
+            <div class="stat-row"><span>Kendali</span><div class="stat-bar"><div class="stat-fill" style="width:${cur.stats.handling * 10}%"></div></div></div>
+          </div>
+
+          <div class="cat-grid">${cards}</div>
+        </div>
+      </div>
+    `;
+
+    this.bindCatPicker();
+
+    this.root.querySelector('#btn-back')?.addEventListener('click', () => {
+      soundEngine.playClick();
+      this.showHome();
+    });
+
+    this.root.querySelector('#btn-next-track')?.addEventListener('click', () => {
+      soundEngine.playClick();
+      this.screen = 'track_select';
+      const idx = this.flowMode === 'arcade' ? this.selectedArcadeLevel - 1 : this.classicTrack;
+      this.actions.onShowTrackPreview(idx);
+      this.render();
+    });
+  }
+
+  /**
+   * LANGKAH 2: POP-UP / LAYAR PEMILIHAN LINTASAN TERSENDIRI
+   * Animasi visual lintasan 3D live tampil di bagian atas;
+   * thumbnail kecil seluruh lintasan di bagian bawah.
+   */
+  private renderTrackSelect(): void {
+    const isArcade = this.flowMode === 'arcade';
+    const activeIdx = isArcade ? this.selectedArcadeLevel - 1 : this.classicTrack;
+    const curTrack = getTrackConfig(activeIdx);
+    const stepLabel = isArcade ? 'ARCADE • LANGKAH 2/2' : 'CLASSIC • LANGKAH 2/3';
+
+    const thumbsHtml = TRACKS.map((t, i) => {
+      const unlocked = !isArcade || t.level <= this.progress.highestUnlocked;
+      const done = isArcade ? this.progress.completedLevels[t.level] : null;
+      const meta = !unlocked
+        ? `${voxelIcon('lock', 12)} Terkunci`
+        : done
+        ? `${voxelIcon('medal', 12)} #${done.bestRank}`
+        : `${t.laps} Putaran`;
+
+      const bgGrad = `linear-gradient(180deg, ${hexToCss(t.skyColor)} 0%, ${hexToCss(t.groundColor)} 100%)`;
+
+      return `
+        <button class="track-thumb ${i === activeIdx ? 'selected' : ''} ${unlocked ? '' : 'locked'}"
+          data-track-idx="${i}" ${unlocked ? '' : 'disabled'}>
+          <div class="track-thumb-preview" style="background:${bgGrad};">
+            <span class="track-thumb-lvl">LV ${t.level}</span>
+            ${renderTrackMiniSvg(t)}
+          </div>
+          <div class="track-thumb-name">${t.name}</div>
+          <div class="track-thumb-meta">${meta}</div>
+        </button>
+      `;
+    }).join('');
+
+    this.root.innerHTML = `
+      <div class="screen stage-screen">
+        <div class="stage-top-bar interactive">
+          <div class="stage-step-badge">
+            ${voxelIcon('flag', 20)}
+            <span>${stepLabel}: PILIH LINTASAN</span>
+          </div>
+          <button class="btn btn-slate btn-sm" id="btn-back-cat">${voxelIcon('back', 16)} Ganti Kucing</button>
+        </div>
+
+        <div class="stage-bottom-tray interactive">
+          <div class="stage-tray-head">
+            <div>
+              <div class="stage-cat-title">Level ${curTrack.level} — ${curTrack.name}</div>
+              <div class="stage-cat-sub">${curTrack.subtitle} • ${curTrack.laps} Putaran</div>
+            </div>
+            ${
+              isArcade
+                ? `<button class="btn btn-orange" id="btn-track-next">${voxelIcon('rocket', 18)} MULAI LEVEL ${curTrack.level}</button>`
+                : `<button class="btn btn-sky" id="btn-track-next">${voxelIcon('play', 18)} LANJUT ATUR BALAPAN</button>`
+            }
+          </div>
+
+          <div class="track-thumb-strip" id="track-thumb-strip">${thumbsHtml}</div>
+        </div>
+      </div>
+    `;
+
+    // Auto-scroll thumbnail terpilih agar terlihat rapi
+    const selectedEl = this.root.querySelector('.track-thumb.selected');
+    selectedEl?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+
+    this.root.querySelector('#btn-back-cat')?.addEventListener('click', () => {
+      soundEngine.playClick();
+      this.screen = 'cat_select';
+      this.actions.onShowCatSelect(this.selectedCat);
+      this.render();
+    });
+
+    this.root.querySelectorAll('[data-track-idx]').forEach((el) => {
+      el.addEventListener('click', () => {
+        soundEngine.playClick();
+        const idx = Number(el.getAttribute('data-track-idx'));
+        if (isArcade) {
+          this.selectedArcadeLevel = idx + 1;
+        } else {
+          this.classicTrack = idx;
+        }
+        this.actions.onShowTrackPreview(idx);
+        this.renderTrackSelect();
+      });
+    });
+
+    this.root.querySelector('#btn-track-next')?.addEventListener('click', () => {
+      soundEngine.playClick();
+      if (isArcade) {
+        this.launchRace({
+          mode: 'arcade',
+          trackIndex: this.selectedArcadeLevel - 1,
+          playerCat: this.selectedCat,
+          racerCount: 6,
+          difficulty: curTrack.aiDifficulty,
+          arcadeLevel: this.selectedArcadeLevel
+        });
+      } else {
+        this.screen = 'classic_settings';
+        this.render();
+      }
+    });
+  }
+
+  /**
+   * LANGKAH 3 (CLASSIC): POP-UP JUMLAH PEMBALAP & KESULITAN AI
+   */
+  private renderClassicSettingsPopup(): void {
+    const curCat = getCatConfig(this.selectedCat);
+    const curTrack = getTrackConfig(this.classicTrack);
+
+    const diffDescriptions: Record<Difficulty, string> = {
+      MUDAH: 'AI santai, ramah pemula, dan mudah dimenangkan.',
+      SEDANG: 'AI seimbang dan seru untuk balapan kompetitif.',
+      SULIT: 'AI agresif dengan stunt, zoomies, dan item cerdas!'
+    };
+
+    this.root.innerHTML = `
+      <div class="overlay-modal">
+        <div class="modal-box" style="max-width:490px;text-align:left;">
+          <div class="panel-header" style="padding-bottom:8px;">
+            <h2 class="panel-title">${voxelIcon('users', 22)} ATUR BALAPAN (3/3)</h2>
+            <button class="btn btn-slate btn-sm" id="btn-back-track">${voxelIcon('back', 16)} Lintasan</button>
+          </div>
+
+          <div class="summary-strip">
+            <div>
+              <div style="font-size:0.7rem;color:#94a3b8;font-weight:800;">KUCING</div>
+              <strong style="color:#fef08a;">${curCat.name}</strong>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-size:0.7rem;color:#94a3b8;font-weight:800;">LINTASAN</div>
+              <strong style="color:#38bdf8;">${curTrack.level}. ${curTrack.name}</strong>
+            </div>
+          </div>
+
+          <div>
+            <div class="section-label">Jumlah Pembalap (Kucing)</div>
+            <div class="chip-row">
+              ${[2, 3, 4, 5, 6]
+                .map(
+                  (n) =>
+                    `<button class="voxel-chip ${n === this.classicRacers ? 'selected' : ''}" data-racers="${n}">${n}</button>`
+                )
+                .join('')}
+            </div>
+          </div>
+
+          <div>
+            <div class="section-label">Tingkat Kesulitan AI</div>
+            <div class="chip-row-3">
+              ${(['MUDAH', 'SEDANG', 'SULIT'] as Difficulty[])
+                .map(
+                  (d) =>
+                    `<button class="voxel-chip ${d === this.classicDifficulty ? 'selected' : ''}" data-diff="${d}">${d}</button>`
+                )
+                .join('')}
+            </div>
+            <div style="font-size:0.78rem;color:#cbd5e1;margin-top:6px;">
+              ${diffDescriptions[this.classicDifficulty]}
+            </div>
+          </div>
+
+          <button class="btn btn-green" id="btn-start-classic" style="margin-top:4px;">
+            ${voxelIcon('rocket', 20)} MULAI BALAPAN CLASSIC
+          </button>
+        </div>
+      </div>
+    `;
+
+    this.root.querySelector('#btn-back-track')?.addEventListener('click', () => {
+      soundEngine.playClick();
+      this.screen = 'track_select';
+      this.actions.onShowTrackPreview(this.classicTrack);
+      this.render();
+    });
+
+    this.root.querySelectorAll('[data-racers]').forEach((el) => {
+      el.addEventListener('click', () => {
+        soundEngine.playClick();
+        this.classicRacers = Number(el.getAttribute('data-racers'));
+        this.renderClassicSettingsPopup();
+      });
+    });
+
+    this.root.querySelectorAll('[data-diff]').forEach((el) => {
+      el.addEventListener('click', () => {
+        soundEngine.playClick();
+        this.classicDifficulty = el.getAttribute('data-diff') as Difficulty;
+        this.renderClassicSettingsPopup();
+      });
+    });
+
+    this.root.querySelector('#btn-start-classic')?.addEventListener('click', () => {
+      soundEngine.playClick();
+      this.launchRace({
+        mode: 'classic',
+        trackIndex: this.classicTrack,
+        playerCat: this.selectedCat,
+        racerCount: this.classicRacers,
+        difficulty: this.classicDifficulty
+      });
+    });
+  }
+
+  private renderMpBrowser(): void {
+    this.root.innerHTML = `
+      <div class="screen panel-screen">
+        <div class="panel-card interactive">
+          <div class="panel-header">
+            <h2 class="panel-title">${voxelIcon('globe', 22)} MULTIPLAYER ONLINE (MAKS 6 PEMAIN)</h2>
+            <div style="display:flex;align-items:center;gap:8px;">
+              ${this.renderOnlinePill()}
+              <button class="btn btn-slate btn-sm" id="btn-back">${voxelIcon('back', 16)} Kembali</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="section-label">Nama Pemain</div>
+            <input class="input" id="mp-player-name" maxlength="18" value="${escapeHtml(this.mp.playerName)}" placeholder="APRELRYU-001" />
+          </div>
+
+          ${this.mpError ? `<div class="error-msg">${voxelIcon('warning', 16)} ${escapeHtml(this.mpError)}</div>` : ''}
+
+          <div class="mp-grid">
+            <div class="mp-box">
+              <div class="section-label">Buat Room Baru</div>
+              <input class="input" id="mp-room-name" maxlength="26" value="${escapeHtml(this.mpRoomName)}" placeholder="Nama Room (opsional)" />
+              <select class="select" id="mp-room-vis">
+                <option value="public" ${this.mpIsPublic ? 'selected' : ''}>Room Publik (Tampil di Daftar)</option>
+                <option value="private" ${!this.mpIsPublic ? 'selected' : ''}>Room Privat (Hanya Kode)</option>
+              </select>
+              <button class="btn btn-purple btn-sm" id="btn-create-room">${voxelIcon('plus', 16)} Buat Room</button>
+
+              <div class="section-label" style="margin-top:8px;">Gabung Pakai Kode Room</div>
+              <div style="display:flex;gap:6px;">
+                <input class="input" id="mp-join-code" maxlength="6" value="${escapeHtml(this.mpJoinCode)}" placeholder="Contoh: MEOW5" style="text-transform:uppercase;" />
+                <button class="btn btn-sky btn-sm" id="btn-join-code">Gabung</button>
+              </div>
+            </div>
+
+            <div class="mp-box">
+              <div class="section-label">Daftar Room Publik Real-Time</div>
+              <div style="position:relative;">
+                <input class="input" id="mp-room-search" value="${escapeHtml(this.roomSearch)}" placeholder="Cari nama room atau kode..." style="padding-left:34px;" />
+                <span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);pointer-events:none;">${voxelIcon('search', 16)}</span>
+              </div>
+              <div class="room-list" id="mp-public-list"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    this.updatePublicRoomListDom();
+
+    this.root.querySelector('#btn-back')?.addEventListener('click', () => {
+      soundEngine.playClick();
+      this.showHome();
+    });
+
+    this.root.querySelector('#mp-player-name')?.addEventListener('input', (e) => {
+      this.mp.setPlayerName((e.target as HTMLInputElement).value);
+    });
+    this.root.querySelector('#mp-room-name')?.addEventListener('input', (e) => {
+      this.mpRoomName = (e.target as HTMLInputElement).value;
+    });
+    this.root.querySelector('#mp-room-vis')?.addEventListener('change', (e) => {
+      this.mpIsPublic = (e.target as HTMLSelectElement).value === 'public';
+    });
+    this.root.querySelector('#mp-join-code')?.addEventListener('input', (e) => {
+      this.mpJoinCode = (e.target as HTMLInputElement).value.toUpperCase();
+    });
+    this.root.querySelector('#mp-room-search')?.addEventListener('input', (e) => {
+      this.roomSearch = (e.target as HTMLInputElement).value;
+      this.updatePublicRoomListDom();
+    });
+
+    this.root.querySelector('#btn-create-room')?.addEventListener('click', async () => {
+      soundEngine.playClick();
+      this.mpError = '';
+      const res = await this.mp.createRoom({
+        roomName: this.mpRoomName,
+        isPublic: this.mpIsPublic,
+        catId: this.selectedCat,
+        trackIndex: 0
+      });
+      if (!res.ok || !res.code) {
+        this.mpError = res.error || 'Gagal membuat room.';
+        this.renderMpBrowser();
+        return;
+      }
+      this.enterMultiplayerLobby(res.code);
+    });
+
+    this.root.querySelector('#btn-join-code')?.addEventListener('click', async () => {
+      soundEngine.playClick();
+      this.mpError = '';
+      const res = await this.mp.joinRoom(this.mpJoinCode, this.selectedCat);
+      if (!res.ok || !res.code) {
+        this.mpError = res.error || 'Gagal bergabung.';
+        this.renderMpBrowser();
+        return;
+      }
+      this.enterMultiplayerLobby(res.code);
+    });
+  }
+
+  private updatePublicRoomListDom(): void {
+    const listEl = this.root.querySelector('#mp-public-list');
+    if (!listEl) return;
+
+    const q = this.roomSearch.trim().toLowerCase();
+    const filtered = this.publicRooms.filter((r) => {
+      if (!q) return true;
+      return (
+        r.name.toLowerCase().includes(q) ||
+        r.code.toLowerCase().includes(q) ||
+        r.hostName.toLowerCase().includes(q)
+      );
+    });
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = `<div style="color:#94a3b8;font-size:0.84rem;padding:12px;text-align:center;">Belum ada room publik tersedia. Buat room baru sekarang!</div>`;
+      return;
+    }
+
+    listEl.innerHTML = filtered
+      .map((r) => {
+        const count = Object.keys(r.players || {}).length;
+        const tr = getTrackConfig(r.trackIndex || 0);
+        return `
+          <div class="room-item">
+            <div>
+              <div style="font-weight:800;font-size:0.88rem;">${escapeHtml(r.name)} <span style="color:#facc15;">[${r.code}]</span></div>
+              <div style="font-size:0.74rem;color:#cbd5e1;">${tr.name} • ${count}/${r.maxPlayers || 6} Pemain</div>
+            </div>
+            <button class="btn btn-green btn-sm" data-join-public="${r.code}">Gabung</button>
+          </div>
+        `;
+      })
+      .join('');
+
+    listEl.querySelectorAll('[data-join-public]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        soundEngine.playClick();
+        const code = btn.getAttribute('data-join-public') || '';
+        const res = await this.mp.joinRoom(code, this.selectedCat);
+        if (!res.ok || !res.code) {
+          this.mpError = res.error || 'Gagal bergabung.';
+          this.renderMpBrowser();
+          return;
+        }
+        this.enterMultiplayerLobby(res.code);
+      });
+    });
+  }
+
+  private enterMultiplayerLobby(code: string): void {
+    this.mp.unsubscribePublicRooms();
+    this.mpRaceStarted = false;
+    this.screen = 'mp_lobby';
+    this.mp.subscribeRoom(code, (room) => {
+      if (!room) {
+        this.currentRoom = null;
+        this.mpError = 'Room telah ditutup oleh Host.';
+        this.screen = 'mp_browser';
+        this.mp.leaveRoom();
+        this.render();
+        return;
+      }
+      this.currentRoom = room;
+      if (room.status === 'playing' && !this.mpRaceStarted) {
+        this.mpRaceStarted = true;
+        const players = Object.values(room.players || {});
+        this.launchRace({
+          mode: 'multiplayer',
+          trackIndex: room.trackIndex || 0,
+          playerCat: this.selectedCat,
+          racerCount: players.length,
+          difficulty: 'SEDANG',
+          multiplayer: {
+            roomCode: room.code,
+            localPlayerId: this.mp.playerId,
+            isHost: this.mp.isLocalHost(),
+            players
+          }
+        });
+        return;
+      }
+      if (this.screen === 'mp_lobby') {
+        this.renderMpLobby();
+      }
+    });
+    this.renderMpLobby();
+  }
+
+  private renderMpLobby(): void {
+    const room = this.currentRoom;
+    if (!room) {
+      this.root.innerHTML = `<div class="screen panel-screen"><div class="panel-card interactive"><p>Memuat lobi...</p></div></div>`;
+      return;
+    }
+
+    const players = Object.values(room.players || {}).sort((a, b) => a.joinedAt - b.joinedAt);
+    const me = room.players?.[this.mp.playerId];
+    const isHost = this.mp.isLocalHost();
+    const track = getTrackConfig(room.trackIndex || 0);
+    const allReady = players.length >= 1 && players.every((p) => p.ready || p.isHost);
+
+    const slotsHtml = players
+      .map((p) => {
+        const c = getCatConfig(p.catId);
+        return `
+          <div class="lobby-slot ${p.ready ? 'ready' : ''}">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <strong style="font-size:0.86rem;display:inline-flex;align-items:center;gap:5px;">
+                ${escapeHtml(p.name)} ${p.isHost ? voxelIcon('crown', 15) : ''}
+              </strong>
+              <span style="font-size:0.72rem;color:${p.ready ? '#4ade80' : '#facc15'};font-weight:800;">${
+                p.ready ? 'SIAP' : 'MEMILIH'
+              }</span>
+            </div>
+            <div style="font-size:0.78rem;color:#cbd5e1;display:flex;align-items:center;gap:6px;">
+              <span style="width:12px;height:12px;border-radius:2px;display:inline-block;background:${c.cssColor};"></span>
+              ${c.name}
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+
+    const trackOpts = TRACKS.map(
+      (t, i) => `<option value="${i}" ${i === (room.trackIndex || 0) ? 'selected' : ''}>${t.level}. ${t.name}</option>`
+    ).join('');
+
+    this.root.innerHTML = `
+      <div class="screen panel-screen">
+        <div class="panel-card interactive">
+          <div class="panel-header">
+            <div>
+              <h2 class="panel-title">${voxelIcon('users', 22)} LOBI: ${escapeHtml(room.name)}</h2>
+              <div style="font-size:0.82rem;color:#cbd5e1;margin-top:4px;">
+                Kode Room: <strong style="color:#facc15;font-size:1rem;">${room.code}</strong>
+                • ${room.isPublic ? 'Publik' : 'Privat'} • ${players.length}/6 Pemain
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;">
+              ${this.renderOnlinePill()}
+              <button class="btn btn-red btn-sm" id="btn-leave-room">Keluar</button>
+            </div>
+          </div>
+
+          <div class="lobby-players">${slotsHtml}</div>
+
+          ${this.renderCatPickerInline()}
+
+          <div class="form-row">
+            <div class="field">
+              <div class="section-label">Lintasan Balapan ${isHost ? '(Host)' : '(Dipilih Host)'}</div>
+              ${
+                isHost
+                  ? `<select class="select" id="lobby-track">${trackOpts}</select>`
+                  : `<div class="input" style="opacity:0.85;">${track.level}. ${track.name}</div>`
+              }
+            </div>
+          </div>
+
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            ${
+              !isHost
+                ? `<button class="btn ${me?.ready ? 'btn-slate' : 'btn-green'}" style="flex:1;" id="btn-toggle-ready">
+                    ${me?.ready ? 'Batal Siap' : `${voxelIcon('check', 18)} SIAP BALAPAN`}
+                  </button>`
+                : `<button class="btn btn-orange" style="flex:1;" id="btn-start-mp" ${allReady ? '' : 'disabled'}>
+                    ${voxelIcon('rocket', 18)} MULAI BALAPAN (${players.length} PEMAIN)
+                  </button>`
+            }
+          </div>
+        </div>
+      </div>
+    `;
+
+    this.bindCatPicker((catId) => {
+      this.mp.updateMyCat(catId);
+    });
+
+    this.root.querySelector('#btn-leave-room')?.addEventListener('click', async () => {
+      soundEngine.playClick();
+      await this.mp.leaveRoom();
+      this.showHome();
+    });
+
+    this.root.querySelector('#lobby-track')?.addEventListener('change', (e) => {
+      const idx = Number((e.target as HTMLSelectElement).value);
+      this.mp.updateTrack(idx);
+    });
+
+    this.root.querySelector('#btn-toggle-ready')?.addEventListener('click', () => {
+      soundEngine.playClick();
+      this.mp.toggleReady(!(me?.ready ?? false));
+    });
+
+    this.root.querySelector('#btn-start-mp')?.addEventListener('click', () => {
+      soundEngine.playClick();
+      this.mp.startRaceAsHost();
+    });
+  }
+
+  private bindCatPicker(extra?: (catId: CatId) => void): void {
+    this.root.querySelectorAll('[data-pick-cat]').forEach((el) => {
+      el.addEventListener('click', () => {
+        soundEngine.playClick();
+        const catId = el.getAttribute('data-pick-cat') as CatId;
+        this.selectedCat = catId;
+        this.progress.selectedCat = catId;
+        saveArcadeProgress(this.progress);
+        this.actions.onSelectPreviewCat(catId);
+        extra?.(catId);
+        this.render();
+      });
+    });
+  }
+
+  private launchRace(config: RaceConfig): void {
+    this.paused = false;
+    this.raceResult = null;
+    this.lastHudItemKey = '';
+    this.screen = 'race';
+    this.input.setPlaying(true);
+    this.actions.onStartRace(config);
+    this.renderRaceHud();
+  }
+
+  private renderRaceHud(): void {
+    const settings = loadSettings();
+    const sizeCls =
+      settings.touchSize === 'KECIL'
+        ? 'ts-small'
+        : settings.touchSize === 'BESAR'
+        ? 'ts-large'
+        : '';
+
+    this.root.innerHTML = `
+      <div class="screen hud-screen">
+        <div class="hud-top">
+          <div class="hud-left-group">
+            <div class="hud-pill">
+              <span class="hud-pill-label">Posisi</span>
+              <span class="hud-pill-val" id="hud-rank">1/6</span>
+            </div>
+            <div class="hud-pill">
+              <span class="hud-pill-label">Putaran</span>
+              <span class="hud-pill-val" id="hud-lap">1/2</span>
+            </div>
+            <div class="hud-pill">
+              <span class="hud-pill-label">KM/J</span>
+              <span class="hud-pill-val" id="hud-speed">0</span>
+            </div>
+            <div class="hud-item-box">
+              <span class="hud-item-icon" id="hud-item-icon">${voxelIcon('bubble', 26)}</span>
+              <div>
+                <div class="hud-pill-label">Item (K)</div>
+                <div class="hud-item-name" id="hud-item-name">Kosong</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="hud-right-group interactive">
+            <svg class="minimap-svg" id="hud-minimap" viewBox="0 0 100 100"></svg>
+            <button class="icon-btn" id="btn-pause" title="Jeda">${voxelIcon('pause', 20)}</button>
+          </div>
+        </div>
+
+        <div class="hud-center-alerts">
+          <div class="countdown-num" id="hud-countdown"></div>
+          <div class="banner-text" id="hud-banner"></div>
+        </div>
+
+        <div class="hud-bottom">
+          <div class="zoomies-wrap">
+            <div class="zoomies-head">
+              <span class="zoomies-head-item">${voxelIcon('bolt', 14)} <span id="hud-zoomies-text">ZOOMIES 25%</span></span>
+              <span class="zoomies-head-item" style="color:#fb923c;">${voxelIcon('paw', 14)} <span id="hud-claw-badge">CAKAR SIAP</span></span>
+            </div>
+            <div class="zoomies-track">
+              <div class="zoomies-fill" id="hud-zoomies-fill" style="width:25%;"></div>
+            </div>
+          </div>
+          <div class="pc-hints">WASD/Panah • Spasi: Lompat • Shift: Nitro • J: Cakar • K: Item</div>
+        </div>
+      </div>
+
+      <!-- Kontrol Sentuh Multitouch Voxel (Kiri: D-Pad 4 Arah Renggang, Kanan: PS Diamond) -->
+      <div class="touch-controls ${sizeCls}">
+        <button class="touch-btn tb-up" data-touch="up" aria-label="Gas">${voxelIcon('up', 22)}<span>GAS</span></button>
+        <button class="touch-btn tb-down" data-touch="down" aria-label="Rem">${voxelIcon('down', 22)}<span>REM</span></button>
+        <button class="touch-btn tb-left" data-touch="left" aria-label="Belok Kiri">${voxelIcon('left', 26)}</button>
+        <button class="touch-btn tb-right" data-touch="right" aria-label="Belok Kanan">${voxelIcon('right', 26)}</button>
+
+        <button class="touch-btn tb-ps-triangle" data-touch="zoomies" aria-label="Nitro">${voxelIcon('ps_triangle', 22)}<span>NITRO</span></button>
+        <button class="touch-btn tb-ps-square" data-touch="item" aria-label="Item">${voxelIcon('ps_square', 22)}<span>ITEM</span></button>
+        <button class="touch-btn tb-ps-circle" data-touch="claw" aria-label="Cakar">${voxelIcon('ps_circle', 22)}<span>CAKAR</span></button>
+        <button class="touch-btn tb-ps-cross" data-touch="jump" aria-label="Lompat">${voxelIcon('ps_cross', 22)}<span>LOMPAT</span></button>
+      </div>
+
+      <div id="race-overlay-slot"></div>
+    `;
+
+    this.hudEls = {
+      rank: this.root.querySelector<HTMLElement>('#hud-rank'),
+      lap: this.root.querySelector<HTMLElement>('#hud-lap'),
+      speed: this.root.querySelector<HTMLElement>('#hud-speed'),
+      itemIcon: this.root.querySelector<HTMLElement>('#hud-item-icon'),
+      itemName: this.root.querySelector<HTMLElement>('#hud-item-name'),
+      zoomiesFill: this.root.querySelector<HTMLElement>('#hud-zoomies-fill'),
+      zoomiesText: this.root.querySelector<HTMLElement>('#hud-zoomies-text'),
+      clawBadge: this.root.querySelector<HTMLElement>('#hud-claw-badge'),
+      countdown: this.root.querySelector<HTMLElement>('#hud-countdown'),
+      banner: this.root.querySelector<HTMLElement>('#hud-banner'),
+      minimap: this.root.querySelector<SVGSVGElement>('#hud-minimap')
+    };
+
+    this.root.querySelector('#btn-pause')?.addEventListener('click', () => {
+      soundEngine.playClick();
+      this.showPause(!this.paused);
+    });
+
+    this.root.querySelectorAll('[data-touch]').forEach((el) => {
+      const action = el.getAttribute('data-touch') as keyof InputState;
+      const onDown = (e: Event) => {
+        e.preventDefault();
+        el.classList.add('pressed');
+        this.input.setTouchButton(action, true);
+      };
+      const onUp = (e: Event) => {
+        e.preventDefault();
+        el.classList.remove('pressed');
+        this.input.setTouchButton(action, false);
+      };
+      el.addEventListener('pointerdown', onDown);
+      el.addEventListener('pointerup', onUp);
+      el.addEventListener('pointercancel', onUp);
+      el.addEventListener('pointerleave', onUp);
+    });
+
+    this.renderRaceOverlay();
+  }
+
+  private renderRaceOverlay(): void {
+    const slot = this.root.querySelector('#race-overlay-slot');
+    if (!slot) return;
+
+    if (this.raceResult) {
+      const r = this.raceResult;
+      const track = getTrackConfig(r.trackIndex);
+      const rows = r.standings
+        .map(
+          (s) => `
+          <div class="standing-row ${s.isPlayer ? 'me' : ''}">
+            <span>#${s.rank} ${escapeHtml(s.name)}</span>
+            <span>${formatTime(s.finishTime)}</span>
+          </div>`
+        )
+        .join('');
+
+      const hasNextArcade = r.mode === 'arcade' && (r.arcadeLevel || 1) < 15 && r.playerRank <= 3;
+      const titleIcon = r.playerRank === 1 ? 'trophy' : r.playerRank <= 3 ? 'medal' : 'flag';
+      const titleLabel =
+        r.playerRank === 1 ? 'JUARA 1!' : r.playerRank <= 3 ? `PODIUM #${r.playerRank}!` : `FINIS #${r.playerRank}`;
+
+      slot.innerHTML = `
+        <div class="overlay-modal">
+          <div class="modal-box">
+            <h2 class="panel-title" style="justify-content:center;">${voxelIcon(titleIcon, 24)} ${titleLabel}</h2>
+            <div style="font-size:0.88rem;color:#cbd5e1;">${track.name} • Waktu: <strong>${formatTime(r.finishTime)}</strong></div>
+            ${
+              r.unlockedNextLevel
+                ? `<div style="color:#4ade80;font-weight:800;font-size:0.86rem;display:inline-flex;align-items:center;justify-content:center;gap:6px;">${voxelIcon('star', 16)} Level Berikutnya Terbuka!</div>`
+                : ''
+            }
+            <div class="standings-list">${rows}</div>
+            <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px;">
+              ${hasNextArcade ? `<button class="btn btn-green" id="res-next">${voxelIcon('play', 18)} LEVEL BERIKUTNYA</button>` : ''}
+              ${r.mode !== 'multiplayer' ? `<button class="btn btn-orange" id="res-retry">${voxelIcon('retry', 18)} MAIN LAGI</button>` : ''}
+              ${
+                r.mode === 'multiplayer' && this.mp.isLocalHost()
+                  ? `<button class="btn btn-purple" id="res-lobby">${voxelIcon('users', 18)} KEMBALI KE LOBI ROOM</button>`
+                  : ''
+              }
+              <button class="btn btn-slate" id="res-home">${voxelIcon('home', 18)} MENU UTAMA</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      slot.querySelector('#res-next')?.addEventListener('click', () => {
+        soundEngine.playClick();
+        const nextLvl = Math.min(15, (r.arcadeLevel || 1) + 1);
+        this.selectedArcadeLevel = nextLvl;
+        this.launchRace({
+          mode: 'arcade',
+          trackIndex: nextLvl - 1,
+          playerCat: this.selectedCat,
+          racerCount: 6,
+          difficulty: getTrackConfig(nextLvl - 1).aiDifficulty,
+          arcadeLevel: nextLvl
+        });
+      });
+
+      slot.querySelector('#res-retry')?.addEventListener('click', () => {
+        soundEngine.playClick();
+        this.launchRace({
+          mode: r.mode,
+          trackIndex: r.trackIndex,
+          playerCat: this.selectedCat,
+          racerCount: r.totalRacers,
+          difficulty: r.mode === 'arcade' ? getTrackConfig(r.trackIndex).aiDifficulty : this.classicDifficulty,
+          arcadeLevel: r.arcadeLevel
+        });
+      });
+
+      slot.querySelector('#res-lobby')?.addEventListener('click', async () => {
+        soundEngine.playClick();
+        await this.mp.returnRoomToLobby();
+        this.mpRaceStarted = false;
+        this.raceResult = null;
+        this.screen = 'mp_lobby';
+        this.actions.onBackToMenu();
+        this.render();
+      });
+
+      slot.querySelector('#res-home')?.addEventListener('click', async () => {
+        soundEngine.playClick();
+        if (r.mode === 'multiplayer') await this.mp.leaveRoom();
+        this.showHome();
+      });
+      return;
+    }
+
+    if (this.paused) {
+      slot.innerHTML = `
+        <div class="overlay-modal">
+          <div class="modal-box">
+            <h2 class="panel-title" style="justify-content:center;">${voxelIcon('pause', 22)} JEDA</h2>
+            <p style="margin:0;color:#cbd5e1;font-size:0.9rem;">Balapan dijeda sejenak.</p>
+            <button class="btn btn-green" id="pause-resume">${voxelIcon('play', 18)} LANJUTKAN</button>
+            <button class="btn btn-slate" id="pause-mute">
+              ${voxelIcon(soundEngine.isMuted() ? 'sound_off' : 'sound_on', 18)}
+              ${soundEngine.isMuted() ? 'Suara: MATI' : 'Suara: NYALA'}
+            </button>
+            <button class="btn btn-red" id="pause-quit">${voxelIcon('home', 18)} KELUAR KE MENU</button>
+          </div>
+        </div>
+      `;
+
+      slot.querySelector('#pause-resume')?.addEventListener('click', () => {
+        soundEngine.playClick();
+        this.showPause(false);
+      });
+      slot.querySelector('#pause-mute')?.addEventListener('click', () => {
+        soundEngine.toggleMute();
+        soundEngine.playClick();
+        this.renderRaceOverlay();
+      });
+      slot.querySelector('#pause-quit')?.addEventListener('click', async () => {
+        soundEngine.playClick();
+        await this.mp.leaveRoom();
+        this.showHome();
+      });
+      return;
+    }
+
+    slot.innerHTML = '';
+  }
+}
