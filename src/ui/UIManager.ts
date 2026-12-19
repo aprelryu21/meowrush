@@ -138,6 +138,7 @@ export class UIManager {
   private publicRooms: MultiplayerRoom[] = [];
   private roomSearch = '';
   private mpError = '';
+  private mpNotice = '';
   private mpRoomName = '';
   private mpIsPublic = true;
   private mpJoinCode = '';
@@ -945,6 +946,7 @@ export class UIManager {
           </div>
 
           ${this.mpError ? `<div class="error-msg">${voxelIcon('warning', 16)} ${escapeHtml(this.mpError)}</div>` : ''}
+          ${this.mpNotice ? `<div style="color:#4ade80;font-size:0.84rem;font-weight:700;display:inline-flex;align-items:center;gap:6px;">${voxelIcon('check', 16)} ${escapeHtml(this.mpNotice)}</div>` : ''}
 
           <div class="mp-rooms-panel">
             <div class="mp-rooms-toolbar">
@@ -952,8 +954,8 @@ export class UIManager {
                 <input class="input" id="mp-room-search" value="${escapeHtml(this.roomSearch)}" placeholder="Cari nama room, kode, host, atau lintasan..." style="padding:8px 10px 8px 34px;font-size:0.84rem;" />
                 <span class="mp-search-ico">${voxelIcon('search', 16)}</span>
               </div>
-              <span class="mp-count-badge" id="mp-rooms-count">${this.publicRooms.length} ROOM AKTIF</span>
-              <span class="mp-auto-note">Room kosong terhapus otomatis (1 jam)</span>
+              <span class="mp-count-badge" id="mp-rooms-count">${this.publicRooms.length}/20 ROOM</span>
+              <span class="mp-auto-note">Room kosong terhapus otomatis (15 menit)</span>
             </div>
 
             <div class="mp-rooms-body" id="mp-public-list"></div>
@@ -1031,7 +1033,7 @@ export class UIManager {
             </div>
           </div>
           <button class="btn btn-orange" id="btn-create-room" style="margin-top:4px;">
-            ${voxelIcon('rocket', 18)} BUAT & MASUK LOBI
+            ${voxelIcon('plus', 18)} BUAT ROOM
           </button>
         </div>
       </div>
@@ -1060,6 +1062,7 @@ export class UIManager {
     this.root.querySelector('#btn-create-room')?.addEventListener('click', async () => {
       soundEngine.playClick();
       this.mpError = '';
+      this.mpNotice = '';
       const res = await this.mp.createRoom({
         roomName: this.mpRoomName,
         isPublic: this.mpIsPublic,
@@ -1072,7 +1075,10 @@ export class UIManager {
         this.renderMpBrowser();
         return;
       }
-      this.enterMultiplayerLobby(res.code);
+      // Jangan langsung masuk ke room — tetap di daftar room agar pemain bisa klik Gabung!
+      this.mpRoomName = '';
+      this.mpNotice = `Room [${res.code}] berhasil dibuat! Klik Gabung untuk masuk ke lobi.`;
+      this.renderMpBrowser();
     });
   }
 
@@ -1092,7 +1098,7 @@ export class UIManager {
 
     const countHeader = this.root.querySelector('#mp-rooms-count');
     if (countHeader) {
-      countHeader.textContent = `${filtered.length} ROOM AKTIF`;
+      countHeader.textContent = `${filtered.length}/20 ROOM`;
     }
 
     if (filtered.length === 0) {

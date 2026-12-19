@@ -186,6 +186,7 @@ export interface MultiplayerRoom {
   maxPlayers: number;
   createdAt: number;
   updatedAt: number;
+  emptySince?: number;
   raceStartAt: number;
   players: Record<string, MultiplayerPlayer>;
 }

@@ -41,6 +41,8 @@ const ROOT_SYNC = 'meowrush_sync';
 const ROOT_META_SEQ = 'meowrush_meta/playerSeq';
 
 const ONE_HOUR_MS = 60 * 60 * 1000;
+const EMPTY_ROOM_TTL_MS = 15 * 60 * 1000; // 15 menit tanpa pemain -> hapus otomatis
+const MAX_ACTIVE_ROOMS = 20;
 const RECONNECT_GRACE_MS = 5000;
 
 /**
@@ -199,11 +201,14 @@ export class FirebaseMultiplayer {
           if (!room) continue;
           const playersCount = room.players ? Object.keys(room.players).length : 0;
           const age = now - (room.updatedAt || room.createdAt || now);
+          const emptyAge = now - (room.emptySince || room.updatedAt || room.createdAt || now);
 
-          // Penghapusan Room Otomatis jika > 1 jam belum dimulai atau kosong
+          // Penghapusan Room Otomatis:
+          // - Jika kosong (0 pemain): dibiarkan tetap ada hingga 15 menit, lalu dihapus otomatis
+          // - Jika belum dimulai > 1 jam: dibersihkan
           if (
-            (age > ONE_HOUR_MS && room.status !== 'playing') ||
-            (playersCount === 0 && age > 15_000)
+            (playersCount === 0 && emptyAge >= EMPTY_ROOM_TTL_MS) ||
+            (playersCount > 0 && age > ONE_HOUR_MS && room.status !== 'playing')
           ) {
             this.safeRemove(`${ROOT_ROOMS}/${code}`);
             this.safeRemove(`${ROOT_SYNC}/${code}`);
@@ -244,41 +249,59 @@ export class FirebaseMultiplayer {
   }): Promise<{ ok: boolean; code?: string; error?: string }> {
     if (!this.db) return { ok: false, error: 'Koneksi Firebase belum tersedia.' };
 
-    const code = generateRoomCode();
     const now = Date.now();
-    const player: MultiplayerPlayer = {
-      id: this.playerId,
-      name: this.playerName,
-      catId: opts.catId,
-      ready: true,
-      isHost: true,
-      joinedAt: now,
-      lastSeen: now
-    };
 
+    // Cek batas maksimal 20 room aktif sekaligus bersihkan room kosong > 15 menit
+    try {
+      const allSnap = await get(ref(this.db, ROOT_ROOMS));
+      const allRooms = (allSnap.val() as Record<string, MultiplayerRoom> | null) || {};
+      let activeCount = 0;
+      for (const [existingCode, r] of Object.entries(allRooms)) {
+        if (!r) continue;
+        const pCount = r.players ? Object.keys(r.players).length : 0;
+        const emptyAge = now - (r.emptySince || r.updatedAt || r.createdAt || now);
+        const age = now - (r.updatedAt || r.createdAt || now);
+        if (
+          (pCount === 0 && emptyAge >= EMPTY_ROOM_TTL_MS) ||
+          (pCount > 0 && age > ONE_HOUR_MS && r.status !== 'playing')
+        ) {
+          this.safeRemove(`${ROOT_ROOMS}/${existingCode}`);
+          this.safeRemove(`${ROOT_SYNC}/${existingCode}`);
+          continue;
+        }
+        activeCount += 1;
+      }
+      if (activeCount >= MAX_ACTIVE_ROOMS) {
+        return {
+          ok: false,
+          error: `Batas maksimal ${MAX_ACTIVE_ROOMS} room aktif sudah tercapai. Gabung ke room yang tersedia!`
+        };
+      }
+    } catch {
+      // Lanjut mencoba buat room jika pembacaan daftar gagal sementara
+    }
+
+    const code = generateRoomCode();
+    // Buat room dalam kondisi terbuka (0 pemain) — tidak langsung masuk ke dalam room,
+    // tetap ada selama 15 menit meski belum ada pemain yang bergabung.
     const room: MultiplayerRoom = {
       code,
       name: (opts.roomName.trim() || `Room ${this.playerName}`).slice(0, 28),
-      hostId: this.playerId,
+      hostId: '',
       hostName: this.playerName,
       isPublic: Boolean(opts.isPublic),
-      status: 'lobby',
+      status: 'waiting',
       trackIndex: opts.trackIndex,
       maxPlayers: 6,
       createdAt: now,
       updatedAt: now,
+      emptySince: now,
       raceStartAt: 0,
-      players: {
-        [this.playerId]: player
-      }
+      players: {}
     };
 
     try {
       await set(ref(this.db, `${ROOT_ROOMS}/${code}`), sanitizeForFirebase(room));
-      this.currentRoomCode = code;
-      this.currentRoom = room;
-      this.isHost = true;
-      this.setupDisconnectHandlers(code, true);
       return { ok: true, code };
     } catch {
       return { ok: false, error: 'Gagal membuat room. Coba lagi.' };
@@ -308,22 +331,40 @@ export class FirebaseMultiplayer {
       }
 
       const now = Date.now();
+      // Pemain pertama yang masuk ke room kosong otomatis menjadi Host!
+      const becomeHost = count === 0 || !room.hostId || !players[room.hostId];
       const player: MultiplayerPlayer = {
         id: this.playerId,
         name: this.playerName,
         catId,
-        ready: false,
-        isHost: false,
+        ready: becomeHost,
+        isHost: becomeHost,
         joinedAt: now,
         lastSeen: now
       };
 
       await set(ref(this.db, `${ROOT_ROOMS}/${code}/players/${this.playerId}`), sanitizeForFirebase(player));
-      await update(roomRef, sanitizeForFirebase({ updatedAt: now }));
+      const roomPatch: Record<string, unknown> = {
+        status: 'lobby',
+        emptySince: 0,
+        updatedAt: now
+      };
+      if (becomeHost) {
+        roomPatch.hostId = this.playerId;
+        roomPatch.hostName = this.playerName;
+      }
+      await update(roomRef, sanitizeForFirebase(roomPatch));
 
       this.currentRoomCode = code;
-      this.currentRoom = { ...room, players: { ...players, [this.playerId]: player } };
-      this.isHost = room.hostId === this.playerId;
+      this.currentRoom = {
+        ...room,
+        status: 'lobby',
+        hostId: becomeHost ? this.playerId : room.hostId,
+        hostName: becomeHost ? this.playerName : room.hostName,
+        emptySince: 0,
+        players: { ...players, [this.playerId]: player }
+      };
+      this.isHost = becomeHost;
       this.setupDisconnectHandlers(code, this.isHost);
       return { ok: true, code };
     } catch {
@@ -331,16 +372,14 @@ export class FirebaseMultiplayer {
     }
   }
 
-  private setupDisconnectHandlers(code: string, isHost: boolean): void {
+  private setupDisconnectHandlers(code: string, _isHost: boolean): void {
     if (!this.db) return;
     try {
-      if (isHost) {
-        onDisconnect(ref(this.db, `${ROOT_ROOMS}/${code}`)).remove();
-        onDisconnect(ref(this.db, `${ROOT_SYNC}/${code}`)).remove();
-      } else {
-        onDisconnect(ref(this.db, `${ROOT_ROOMS}/${code}/players/${this.playerId}`)).remove();
-        onDisconnect(ref(this.db, `${ROOT_SYNC}/${code}/${this.playerId}`)).remove();
-      }
+      // Hanya hapus node pemain saat disconnect agar room tetap ada (15 menit jika kosong)
+      onDisconnect(ref(this.db, `${ROOT_ROOMS}/${code}/players/${this.playerId}`)).remove();
+      onDisconnect(ref(this.db, `${ROOT_SYNC}/${code}/${this.playerId}`)).remove();
+      onDisconnect(ref(this.db, `${ROOT_ROOMS}/${code}/updatedAt`)).set(Date.now());
+      onDisconnect(ref(this.db, `${ROOT_ROOMS}/${code}/emptySince`)).set(Date.now());
     } catch {
       // Ignore onDisconnect errors
     }
@@ -498,12 +537,40 @@ export class FirebaseMultiplayer {
 
     if (!this.db || !code) return;
     try {
-      if (wasHost) {
-        await this.safeRemove(`${ROOT_ROOMS}/${code}`);
-        await this.safeRemove(`${ROOT_SYNC}/${code}`);
-      } else {
-        await this.safeRemove(`${ROOT_ROOMS}/${code}/players/${this.playerId}`);
-        await this.safeRemove(`${ROOT_SYNC}/${code}/${this.playerId}`);
+      await this.safeRemove(`${ROOT_ROOMS}/${code}/players/${this.playerId}`);
+      await this.safeRemove(`${ROOT_SYNC}/${code}/${this.playerId}`);
+
+      const snap = await get(ref(this.db, `${ROOT_ROOMS}/${code}/players`));
+      const remaining = (snap.val() as Record<string, MultiplayerPlayer> | null) || {};
+      const remList = Object.values(remaining).sort((a, b) => a.joinedAt - b.joinedAt);
+      const now = Date.now();
+
+      if (remList.length === 0) {
+        // Biarkan room tetap ada selama 15 menit tanpa pemain!
+        await update(
+          ref(this.db, `${ROOT_ROOMS}/${code}`),
+          sanitizeForFirebase({
+            hostId: '',
+            status: 'waiting',
+            emptySince: now,
+            updatedAt: now
+          })
+        );
+      } else if (wasHost) {
+        // Alihkan peran Host ke pemain berikutnya yang masih di dalam room
+        const nextHost = remList[0];
+        await update(
+          ref(this.db, `${ROOT_ROOMS}/${code}`),
+          sanitizeForFirebase({
+            hostId: nextHost.id,
+            hostName: nextHost.name,
+            updatedAt: now
+          })
+        );
+        await update(
+          ref(this.db, `${ROOT_ROOMS}/${code}/players/${nextHost.id}`),
+          sanitizeForFirebase({ isHost: true, ready: true })
+        );
       }
     } catch {
       // Ignore
