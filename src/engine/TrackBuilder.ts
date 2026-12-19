@@ -48,6 +48,7 @@ export class BuiltTrack {
   private spectatorMatrices: THREE.Matrix4[] = [];
   private spectatorPhases: number[] = [];
   private cloudGroup = new THREE.Group();
+  private balloonGroup = new THREE.Group();
   private animTime = 0;
 
   public minX = 0;
@@ -275,6 +276,55 @@ export class BuiltTrack {
     cloudIM.instanceMatrix.needsUpdate = true;
     this.cloudGroup.add(cloudIM);
     this.group.add(this.cloudGroup);
+
+    // Balon Udara Voxel warna-warni melayang di langit festival balap (InstancedMesh!)
+    const bCanopyMatrices: THREE.Matrix4[] = [];
+    const bBasketMatrices: THREE.Matrix4[] = [];
+    for (let b = 0; b < 14; b++) {
+      const ang = (b / 14) * Math.PI * 2 + rand() * 0.3;
+      const rad = 260 + rand() * 340;
+      const bx = Math.cos(ang) * rad;
+      const by = 48 + rand() * 44;
+      const bz = Math.sin(ang) * rad;
+      const sc = 0.85 + rand() * 0.5;
+
+      dummy.position.set(bx, by, bz);
+      dummy.rotation.set(0, rand() * Math.PI, 0);
+      dummy.scale.set(11 * sc, 13 * sc, 11 * sc);
+      dummy.updateMatrix();
+      bCanopyMatrices.push(dummy.matrix.clone());
+
+      dummy.position.set(bx, by - 10.5 * sc, bz);
+      dummy.scale.set(3.4 * sc, 3.0 * sc, 3.4 * sc);
+      dummy.updateMatrix();
+      bBasketMatrices.push(dummy.matrix.clone());
+    }
+
+    const bCanopyIM = new THREE.InstancedMesh(
+      voxelRes.unitBox,
+      voxelRes.getLambert(0xffffff),
+      bCanopyMatrices.length
+    );
+    const bPalette = [0xef4444, 0xf97316, 0xfacc15, 0x38bdf8, 0xec4899, 0x22c55e, 0xa855f7];
+    const tmpCol = new THREE.Color();
+    bCanopyMatrices.forEach((m, i) => {
+      bCanopyIM.setMatrixAt(i, m);
+      tmpCol.setHex(bPalette[i % bPalette.length]);
+      bCanopyIM.setColorAt(i, tmpCol);
+    });
+    bCanopyIM.instanceMatrix.needsUpdate = true;
+    if (bCanopyIM.instanceColor) bCanopyIM.instanceColor.needsUpdate = true;
+
+    const bBasketIM = new THREE.InstancedMesh(
+      voxelRes.unitBox,
+      voxelRes.getLambert(0x78350f),
+      bBasketMatrices.length
+    );
+    bBasketMatrices.forEach((m, i) => bBasketIM.setMatrixAt(i, m));
+    bBasketIM.instanceMatrix.needsUpdate = true;
+
+    this.balloonGroup.add(bCanopyIM, bBasketIM);
+    this.group.add(this.balloonGroup);
   }
 
   private buildRoadMesh(): void {
@@ -604,16 +654,20 @@ export class BuiltTrack {
     const trunkMatrices: THREE.Matrix4[] = [];
     const foliageLowMatrices: THREE.Matrix4[] = [];
     const foliageTopMatrices: THREE.Matrix4[] = [];
+    const foliageCrownMatrices: THREE.Matrix4[] = [];
     const buildingMatrices: THREE.Matrix4[] = [];
     const roofMatrices: THREE.Matrix4[] = [];
     const fenceMatrices: THREE.Matrix4[] = [];
     const lampPostMatrices: THREE.Matrix4[] = [];
     const lampBulbMatrices: THREE.Matrix4[] = [];
     const bushMatrices: THREE.Matrix4[] = [];
+    const rockMatrices: THREE.Matrix4[] = [];
+    const flowerMatrices: THREE.Matrix4[] = [];
     const bannerFlagMatrices: THREE.Matrix4[] = [];
     const pillarMatrices: THREE.Matrix4[] = [];
     const mountainBaseMatrices: THREE.Matrix4[] = [];
     const mountainPeakMatrices: THREE.Matrix4[] = [];
+    const mountainCapMatrices: THREE.Matrix4[] = [];
     this.spectatorMatrices = [];
     this.spectatorPhases = [];
 
@@ -623,14 +677,14 @@ export class BuiltTrack {
       return (seed - 1) / 2147483646;
     };
 
-    // Pegunungan / perbukitan voxel bertingkat di kejauhan cakrawala!
-    for (let m = 0; m < 28; m++) {
-      const ang = (m / 28) * Math.PI * 2 + rand() * 0.14;
+    // Pegunungan voxel 3-tingkat megah di cakrawala!
+    for (let m = 0; m < 32; m++) {
+      const ang = (m / 32) * Math.PI * 2 + rand() * 0.14;
       const rad = 820 + rand() * 240;
       const mx = Math.cos(ang) * rad;
       const mz = Math.sin(ang) * rad;
-      const baseW = 90 + rand() * 90;
-      const baseH = 42 + rand() * 55;
+      const baseW = 95 + rand() * 90;
+      const baseH = 44 + rand() * 56;
       dummy.position.set(mx, baseH * 0.5 - 1, mz);
       dummy.rotation.set(0, rand() * Math.PI, 0);
       dummy.scale.set(baseW, baseH, baseW * (0.75 + rand() * 0.4));
@@ -638,9 +692,14 @@ export class BuiltTrack {
       mountainBaseMatrices.push(dummy.matrix.clone());
 
       dummy.position.set(mx, baseH + baseH * 0.28 - 1, mz);
-      dummy.scale.set(baseW * 0.56, baseH * 0.56, baseW * 0.56);
+      dummy.scale.set(baseW * 0.6, baseH * 0.56, baseW * 0.6);
       dummy.updateMatrix();
       mountainPeakMatrices.push(dummy.matrix.clone());
+
+      dummy.position.set(mx, baseH + baseH * 0.65 - 1, mz);
+      dummy.scale.set(baseW * 0.3, baseH * 0.28, baseW * 0.3);
+      dummy.updateMatrix();
+      mountainCapMatrices.push(dummy.matrix.clone());
     }
 
     const step = 6;
@@ -682,16 +741,34 @@ export class BuiltTrack {
           bannerFlagMatrices.push(dummy.matrix.clone());
         }
 
-        // Semak & bunga voxel menempel solid di tanah (y = 0)
-        if (rand() < 0.36) {
-          const bDist = halfW + 6.5 + sample.pos.y * 0.4 + rand() * 5.0;
+        // Semak, batu & rumpun bunga voxel menempel solid di tanah (y = 0)
+        if (rand() < 0.42) {
+          const bDist = halfW + 5.2 + rand() * 7.5;
           const bp = sample.pos.clone().addScaledVector(sample.right, side * bDist);
-          const bs = 1.1 + rand() * 1.1;
+          const bs = 1.0 + rand() * 1.15;
           dummy.position.set(bp.x, bs * 0.45, bp.z);
           dummy.rotation.set(0, rand() * Math.PI, 0);
-          dummy.scale.set(bs * 1.2, bs, bs * 1.2);
+          dummy.scale.set(bs * 1.25, bs, bs * 1.25);
           dummy.updateMatrix();
           bushMatrices.push(dummy.matrix.clone());
+
+          // Rumpun bunga warna-warni di dekat semak
+          if (rand() < 0.65) {
+            dummy.position.set(bp.x + (rand() - 0.5) * 1.8, 0.32, bp.z + (rand() - 0.5) * 1.8);
+            dummy.scale.set(0.55, 0.64, 0.55);
+            dummy.updateMatrix();
+            flowerMatrices.push(dummy.matrix.clone());
+          }
+        } else if (rand() < 0.22) {
+          // Batu alam voxel di tepi padang
+          const rDist = halfW + 6.8 + rand() * 12.0;
+          const rp = sample.pos.clone().addScaledVector(sample.right, side * rDist);
+          const rs = 1.2 + rand() * 1.6;
+          dummy.position.set(rp.x, rs * 0.36, rp.z);
+          dummy.rotation.set(0, rand() * Math.PI, 0);
+          dummy.scale.set(rs * 1.4, rs * 0.85, rs * 1.2);
+          dummy.updateMatrix();
+          rockMatrices.push(dummy.matrix.clone());
         }
 
         // Lampu jalan voxel tiap interval
@@ -739,9 +816,15 @@ export class BuiltTrack {
           foliageLowMatrices.push(dummy.matrix.clone());
 
           dummy.position.set(p.x, treeH + 3.1, p.z);
-          dummy.scale.set(crownW * 0.66, 1.8, crownW * 0.66);
+          dummy.scale.set(crownW * 0.68, 1.8, crownW * 0.68);
           dummy.updateMatrix();
           foliageTopMatrices.push(dummy.matrix.clone());
+
+          // Puncak mahkota pohon lapis ke-3
+          dummy.position.set(p.x, treeH + 4.4, p.z);
+          dummy.scale.set(crownW * 0.38, 1.2, crownW * 0.38);
+          dummy.updateMatrix();
+          foliageCrownMatrices.push(dummy.matrix.clone());
         } else if (roll < 0.84) {
           const dist = halfW + 15 + sample.pos.y * 0.4 + rand() * 24;
           const p = sample.pos.clone().addScaledVector(sample.right, side * dist);
@@ -823,21 +906,26 @@ export class BuiltTrack {
     addInstanced(trunkMatrices, trunkColor);
     addInstanced(foliageLowMatrices, foliageColor);
     addInstanced(foliageTopMatrices, foliageTopColor);
+    addInstanced(foliageCrownMatrices, foliageTopColor);
     addInstanced(buildingMatrices, 0xffffff, 0x000000, buildingPalette, voxelRes.getBuildingWindowTexture());
     addInstanced(roofMatrices, 0xffffff, theme === 'gang_neon' ? 0x3b0764 : 0x000000, roofPalette);
     addInstanced(fenceMatrices, this.config.curbColorB);
     addInstanced(lampPostMatrices, 0x475569);
     addInstanced(lampBulbMatrices, 0xfef08a, 0xf59e0b);
     addInstanced(pillarMatrices, 0x64748b);
-    addInstanced(bushMatrices, 0xffffff, 0x000000, [foliageColor, foliageTopColor, 0xf43f5e, 0xfacc15]);
+    addInstanced(bushMatrices, 0xffffff, 0x000000, [foliageColor, foliageTopColor, 0x15803d]);
+    addInstanced(rockMatrices, 0xffffff, 0x000000, [0x64748b, 0x94a3b8, 0x475569]);
+    addInstanced(flowerMatrices, 0xffffff, 0x000000, [0xf43f5e, 0xfacc15, 0xec4899, 0x38bdf8, 0xfb923c]);
     addInstanced(bannerFlagMatrices, 0xffffff, 0x000000, [this.config.curbColorA, this.config.accentColor, 0x38bdf8]);
 
     const mountainBaseCol =
       theme === 'salju' ? 0x94a3b8 : theme === 'gang_neon' ? 0x1e1b4b : theme === 'pantai' ? 0xca8a04 : 0x334155;
     const mountainPeakCol =
-      theme === 'salju' ? 0xffffff : theme === 'gang_neon' ? 0x4c1d95 : theme === 'atap_genteng' ? 0xb45309 : 0x15803d;
+      theme === 'salju' ? 0xe0f2fe : theme === 'gang_neon' ? 0x4c1d95 : theme === 'atap_genteng' ? 0xb45309 : 0x15803d;
+    const mountainCapCol = theme === 'gang_neon' ? 0x22d3ee : 0xf8fafc;
     addInstanced(mountainBaseMatrices, mountainBaseCol);
     addInstanced(mountainPeakMatrices, mountainPeakCol);
+    addInstanced(mountainCapMatrices, mountainCapCol);
 
     this.spectatorMesh = addInstanced(
       this.spectatorMatrices,
@@ -850,8 +938,10 @@ export class BuiltTrack {
   public updateVisuals(dt: number): void {
     this.animTime += dt;
 
-    // Awan melayang pelan
+    // Awan & balon udara melayang pelan di langit
     this.cloudGroup.position.x = Math.sin(this.animTime * 0.03) * 40;
+    this.balloonGroup.position.y = Math.sin(this.animTime * 0.7) * 4.5;
+    this.balloonGroup.rotation.y = this.animTime * 0.012;
 
     for (const p of this.pickups) {
       if (p.respawnTimer > 0) {
