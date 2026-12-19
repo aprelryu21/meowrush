@@ -24,7 +24,7 @@ import {
   saveArcadeProgress,
   saveSettings
 } from '../storage/ProgressStore';
-import { voxelIcon } from './VoxelIcons';
+import { catFaceSvg, voxelIcon } from './VoxelIcons';
 
 type ScreenName =
   | 'home'
@@ -351,7 +351,7 @@ export class UIManager {
     const cards = CATS.map(
       (c) => `
       <button class="cat-card ${c.id === this.selectedCat ? 'selected' : ''}" data-pick-cat="${c.id}">
-        <div class="cat-swatch" style="background:${c.cssColor}"></div>
+        <div class="cat-face-wrap">${catFaceSvg(c.id, 42)}</div>
         <div class="cat-name">${c.name}</div>
       </button>`
     ).join('');
@@ -655,7 +655,7 @@ export class UIManager {
     const cards = CATS.map(
       (c) => `
       <button class="cat-card ${c.id === this.selectedCat ? 'selected' : ''}" data-pick-cat="${c.id}">
-        <div class="cat-swatch" style="background:${c.cssColor}"></div>
+        <div class="cat-face-wrap">${catFaceSvg(c.id, 42)}</div>
         <div class="cat-name">${c.name}</div>
       </button>`
     ).join('');
@@ -1227,10 +1227,9 @@ export class UIManager {
 
     const slotsHtml = players
       .map((p) => {
-        const c = getCatConfig(p.catId);
         return `
           <div class="mp-mini-slot ${p.ready ? 'ready' : ''}">
-            <span class="mp-mini-dot" style="background:${c.cssColor};"></span>
+            ${catFaceSvg(p.catId, 18)}
             <span class="mp-mini-name">${escapeHtml(p.name)}${p.isHost ? ` ${voxelIcon('crown', 12)}` : ''}</span>
             <span class="mp-mini-status ${p.ready ? 'ok' : ''}">${p.ready ? 'SIAP' : '...'}</span>
           </div>
@@ -1241,7 +1240,7 @@ export class UIManager {
     const cards = CATS.map(
       (c) => `
       <button class="cat-card ${c.id === this.selectedCat ? 'selected' : ''}" data-pick-cat="${c.id}">
-        <div class="cat-swatch" style="background:${c.cssColor}"></div>
+        <div class="cat-face-wrap">${catFaceSvg(c.id, 42)}</div>
         <div class="cat-name">${c.name}</div>
       </button>`
     ).join('');
