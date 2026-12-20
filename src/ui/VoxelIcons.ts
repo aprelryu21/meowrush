@@ -551,6 +551,37 @@ const CAT_FACE_SVGS: Record<CatId, string> = {
     <rect x="16" y="14" width="4" height="1" fill="#334155"/>
     <rect x="5" y="19" width="14" height="2" fill="#ef4444"/>
     <rect x="10" y="20" width="4" height="3" fill="#facc15"/>
+  `,
+  gery: `
+    <rect x="6" y="3" width="2" height="7" fill="#38bdf8"/>
+    <rect x="16" y="3" width="2" height="7" fill="#38bdf8"/>
+    <rect x="4" y="1" width="5" height="5" fill="#fef08a"/>
+    <rect x="15" y="1" width="5" height="5" fill="#fef08a"/>
+    <rect x="6" y="3" width="2" height="2" fill="#ef4444"/>
+    <rect x="16" y="3" width="2" height="2" fill="#ef4444"/>
+    <rect x="4" y="10" width="16" height="9" fill="#38bdf8"/>
+    <rect x="7" y="9" width="10" height="8" fill="#f472b6"/>
+    <rect x="9" y="11" width="6" height="4" fill="#a855f7"/>
+    <rect x="3" y="19" width="18" height="3" fill="#fef08a"/>
+    <rect x="10" y="15" width="4" height="1" fill="#0f172a"/>
+  `,
+  meowth: `
+    <rect x="2" y="2" width="5" height="6" fill="#1e293b"/>
+    <rect x="3" y="4" width="3" height="3" fill="#fef3c7"/>
+    <rect x="17" y="2" width="5" height="6" fill="#1e293b"/>
+    <rect x="18" y="4" width="3" height="3" fill="#fef3c7"/>
+    <rect x="4" y="7" width="16" height="13" fill="#fef3c7"/>
+    <rect x="10" y="5" width="4" height="6" fill="#facc15"/>
+    <rect x="11" y="6" width="2" height="4" fill="#ca8a04"/>
+    <rect x="6" y="12" width="4" height="4" fill="#ffffff"/>
+    <rect x="7" y="12" width="2" height="4" fill="#0f172a"/>
+    <rect x="14" y="12" width="4" height="4" fill="#ffffff"/>
+    <rect x="15" y="12" width="2" height="4" fill="#0f172a"/>
+    <rect x="1" y="13" width="4" height="1" fill="#1e293b"/>
+    <rect x="1" y="16" width="4" height="1" fill="#1e293b"/>
+    <rect x="19" y="13" width="4" height="1" fill="#1e293b"/>
+    <rect x="19" y="16" width="4" height="1" fill="#1e293b"/>
+    <rect x="9" y="17" width="6" height="1" fill="#78350f"/>
   `
 };
 

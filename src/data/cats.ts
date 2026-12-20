@@ -136,6 +136,40 @@ export const CATS: CatConfig[] = [
     spotted: false,
     stats: { speed: 8, acceleration: 9, claw: 9, handling: 10 },
     cssColor: '#0ea5e9'
+  },
+  {
+    id: 'gery',
+    name: 'Gery',
+    tagline: 'Siput pintar ber-cangkang pink yang meluncur kilat: Meow!',
+    primaryColor: 0x38bdf8,
+    secondaryColor: 0xf472b6,
+    accentColor: 0xa855f7,
+    bellyColor: 0xfef08a,
+    eyeColor: 0xef4444,
+    collarColor: 0xec4899,
+    earScale: 0,
+    fluffy: false,
+    striped: false,
+    spotted: false,
+    stats: { speed: 8, acceleration: 10, claw: 7, handling: 10 },
+    cssColor: '#f472b6'
+  },
+  {
+    id: 'meowth',
+    name: 'Meowth',
+    tagline: 'Kucing ramping berkoin emas di dahi, berlari gesit dengan 2 kaki!',
+    primaryColor: 0xfef3c7,
+    secondaryColor: 0x78350f,
+    accentColor: 0xfacc15,
+    bellyColor: 0xfffbeb,
+    eyeColor: 0x0f172a,
+    collarColor: 0xfacc15,
+    earScale: 1.25,
+    fluffy: false,
+    striped: false,
+    spotted: false,
+    stats: { speed: 10, acceleration: 9, claw: 10, handling: 8 },
+    cssColor: '#fde68a'
   }
 ];
 

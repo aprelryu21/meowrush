@@ -1910,3 +1910,31 @@ body {
   min-width: 140px;
 }
 
+/* Interactive Drag-to-Rotate Zone on Cat Select */
+.cat-drag-zone {
+  flex: 1;
+  width: 100%;
+  min-height: 120px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 8px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.cat-drag-zone:active {
+  cursor: grabbing;
+}
+
+.cat-drag-hint {
+  padding: 4px 10px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1.5px solid rgba(255, 255, 255, 0.25);
+  border-radius: 4px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #e2e8f0;
+  pointer-events: none;
+}
+

@@ -134,6 +134,7 @@ export class RaceEngine {
   private menuClouds: THREE.Object3D | null = null;
   private menuTrophy: THREE.Object3D | null = null;
   private menuTime = 0;
+  private catSelectYaw = 0.42;
 
   // 3D Podium Celebration state
   private podiumGroup = new THREE.Group();
@@ -267,17 +268,25 @@ export class RaceEngine {
   }
 
   public showCatSelectPreview(catId: CatId): void {
+    const entering = this.mode !== 'cat_select';
     this.clearRace();
     this.clearTrackPreview();
     this.clearPodium();
     this.mode = 'cat_select';
     this.paused = false;
     this.menuCatId = catId;
+    if (entering) {
+      this.catSelectYaw = 0.42;
+    }
     this.scene.background = new THREE.Color(0x38bdf8);
     this.scene.fog = new THREE.Fog(0xbae6fd, 34, 145);
     this.hemiLight.intensity = 0.98;
     this.dirLight.color.setHex(0xfffbeb);
     this.buildMenuDiorama(catId);
+  }
+
+  public rotateCatSelect(deltaYaw: number): void {
+    this.catSelectYaw += deltaYaw;
   }
 
   public showTrackPreview(trackIndex: number): void {
@@ -812,8 +821,8 @@ export class RaceEngine {
         // Halaman awal: kucing bersantai tenang (tidak berlari)
         this.menuCat.updateRelaxing(dt);
       } else {
-        // Pemilihan karakter: pose lari/aksi ringan agar terlihat hidup
-        this.menuCat.updateAnimation(dt, 20, Math.sin(this.menuTime * 0.9) * 0.22, false, 0, 0, 0, {
+        // Pemilihan karakter: diam tenang (berdiri santai, tidak berputar terus) agar user bisa memutar sendiri!
+        this.menuCat.updateAnimation(dt, 0, 0, false, 0, 0, 0, {
           zoomies: false,
           catnip: false,
           shield: false,
@@ -840,12 +849,13 @@ export class RaceEngine {
     }
 
     if (this.mode === 'cat_select') {
-      // Frame kucing lebih dekat & di bagian atas layar (di atas panel pemilihan karakter)
-      const angle = this.menuTime * 0.55;
-      this.camera.fov = 44;
+      // Kamera sedikit lebih jauh agar karakter (termasuk yang tinggi seperti Dora/Meowth) tidak terpotong layar,
+      // dan berputar hanya ketika digeser oleh user!
+      const angle = this.catSelectYaw;
+      this.camera.fov = 48;
       this.camera.updateProjectionMatrix();
-      this.camera.position.set(Math.sin(angle) * 5.4, 2.7, Math.cos(angle) * 5.4);
-      this.camera.lookAt(0, 0.35, 0);
+      this.camera.position.set(Math.sin(angle) * 8.4, 3.3, Math.cos(angle) * 8.4);
+      this.camera.lookAt(0, 0.2, 0);
     } else {
       const angle = Math.sin(this.menuTime * 0.35) * 0.65;
       this.camera.fov = 50;

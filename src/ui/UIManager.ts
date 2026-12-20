@@ -41,6 +41,7 @@ type ScreenName =
 export interface UIActions {
   onSelectPreviewCat: (catId: CatId) => void;
   onShowCatSelect: (catId: CatId) => void;
+  onRotateCatSelect: (deltaYaw: number) => void;
   onShowTrackPreview: (trackIndex: number) => void;
   onStartRace: (config: RaceConfig) => void;
   onRemoteRaceFinished: (standings: RacerHudInfo[]) => void;
@@ -699,6 +700,10 @@ export class UIManager {
           <button class="btn btn-slate btn-sm" id="btn-back">${voxelIcon('back', 16)} Kembali</button>
         </div>
 
+        <div class="cat-drag-zone interactive" id="cat-drag-zone">
+          <span class="cat-drag-hint">Geser untuk memutar karakter</span>
+        </div>
+
         <div class="stage-bottom-tray interactive">
           <div class="stage-tray-head">
             <div>
@@ -723,6 +728,7 @@ export class UIManager {
     `;
 
     this.bindCatPicker();
+    this.bindCatDragRotate();
 
     this.root.querySelector('#btn-back')?.addEventListener('click', () => {
       soundEngine.playClick();
@@ -1291,6 +1297,10 @@ export class UIManager {
           </div>
         </div>
 
+        <div class="cat-drag-zone interactive" id="cat-drag-zone">
+          <span class="cat-drag-hint">Geser untuk memutar karakter</span>
+        </div>
+
         <div class="stage-bottom-tray interactive">
           <div class="mp-mini-roster">${slotsHtml}</div>
 
@@ -1327,6 +1337,7 @@ export class UIManager {
     this.bindCatPicker((catId) => {
       this.mp.updateMyCat(catId);
     });
+    this.bindCatDragRotate();
 
     this.root.querySelector('#btn-leave-room')?.addEventListener('click', async () => {
       soundEngine.playClick();
@@ -1431,6 +1442,29 @@ export class UIManager {
 
     this.root.querySelector('#btn-mp-track-back')?.addEventListener('click', returnToLobby);
     this.root.querySelector('#btn-mp-track-confirm')?.addEventListener('click', returnToLobby);
+  }
+
+  private bindCatDragRotate(): void {
+    const zone = this.root.querySelector<HTMLElement>('#cat-drag-zone');
+    if (!zone) return;
+    let dragging = false;
+    let lastX = 0;
+    zone.addEventListener('pointerdown', (e: PointerEvent) => {
+      dragging = true;
+      lastX = e.clientX;
+      zone.setPointerCapture?.(e.pointerId);
+    });
+    zone.addEventListener('pointermove', (e: PointerEvent) => {
+      if (!dragging) return;
+      const dx = e.clientX - lastX;
+      lastX = e.clientX;
+      this.actions.onRotateCatSelect(-dx * 0.012);
+    });
+    const endDrag = () => {
+      dragging = false;
+    };
+    zone.addEventListener('pointerup', endDrag);
+    zone.addEventListener('pointercancel', endDrag);
   }
 
   private bindCatPicker(extra?: (catId: CatId) => void): void {

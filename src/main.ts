@@ -58,6 +58,7 @@ function bootstrap(): void {
   ui = new UIManager(uiRoot, input, mp, {
     onSelectPreviewCat: (catId) => engine.setMenuCat(catId),
     onShowCatSelect: (catId) => engine.showCatSelectPreview(catId),
+    onRotateCatSelect: (deltaYaw) => engine.rotateCatSelect(deltaYaw),
     onShowTrackPreview: (trackIndex) => engine.showTrackPreview(trackIndex),
     onStartRace: (config: RaceConfig) => {
       soundEngine.setMusicMode('race');
