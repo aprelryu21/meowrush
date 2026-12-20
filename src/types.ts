@@ -11,7 +11,9 @@ export type CatId =
   | 'meowth'
   | 'garfield'
   | 'turbo'
-  | 'tom';
+  | 'tom'
+  | 'kurama'
+  | 'ojiisan';
 
 export type Difficulty = 'MUDAH' | 'SEDANG' | 'SULIT';
 

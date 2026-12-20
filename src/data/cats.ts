@@ -221,6 +221,40 @@ export const CATS: CatConfig[] = [
     spotted: false,
     stats: { speed: 9, acceleration: 9, claw: 10, handling: 9 },
     cssColor: '#3b82f6'
+  },
+  {
+    id: 'kurama',
+    name: 'Kurama',
+    tagline: 'Kucing rubah berekor 9 berwarna oranye kemerahan dengan aura cakra membara!',
+    primaryColor: 0xea580c,
+    secondaryColor: 0x9a3412,
+    accentColor: 0xfb923c,
+    bellyColor: 0xfed7aa,
+    eyeColor: 0xdc2626,
+    collarColor: 0xf97316,
+    earScale: 1.25,
+    fluffy: true,
+    striped: false,
+    spotted: false,
+    stats: { speed: 10, acceleration: 9, claw: 10, handling: 8 },
+    cssColor: '#ea580c'
+  },
+  {
+    id: 'ojiisan',
+    name: 'Ojii-san',
+    tagline: 'Kucing merah bersayap kelelawar dengan tatapan mata emas dan ekor berujung putih!',
+    primaryColor: 0xb84339,
+    secondaryColor: 0x6b221d,
+    accentColor: 0xd96b62,
+    bellyColor: 0xf8fafc,
+    eyeColor: 0xf59e0b,
+    collarColor: 0x6b221d,
+    earScale: 1.3,
+    fluffy: false,
+    striped: false,
+    spotted: false,
+    stats: { speed: 10, acceleration: 8, claw: 10, handling: 9 },
+    cssColor: '#b84339'
   }
 ];
 
