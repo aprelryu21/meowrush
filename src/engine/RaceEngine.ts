@@ -1111,7 +1111,7 @@ export class RaceEngine {
     // Kecepatan seimbang (seamless: tidak terlalu cepat & tidak terlalu lambat pada lintasan 5x panjang)
     const baseMaxSpeed = (34 + catCfg.stats.speed * 1.1) * (r.isAI ? r.aiSkill : 1);
     const accel = (20 + catCfg.stats.acceleration * 1.3) * (r.isAI ? r.aiSkill : 1);
-    const turnRate = 1.95 + catCfg.stats.handling * 0.13;
+    const turnRate = 1.55 + catCfg.stats.handling * 0.1;
 
     if (canMove && !r.finished && input.zoomies && r.zoomies > (r.zoomiesActive ? 1 : 18)) {
       if (!r.zoomiesActive) {
@@ -1136,19 +1136,19 @@ export class RaceEngine {
       this.triggerItem(r, used, false);
     }
 
-    // Progressive smooth steering (presisi untuk koreksi halus, mantap untuk tikungan tajam)
+    // Progressive smooth steering (tap singkat = koreksi halus, tahan = belok penuh bertahap)
     let steerInput = (input.left ? 1 : 0) - (input.right ? 1 : 0);
     if (r.laserTimer > 0) {
       steerInput += Math.sin(this.raceTime * 13) * 0.9;
     }
-    const steerSmooth = Math.abs(steerInput) > 0.05 ? 9.5 : 13.0;
+    const steerSmooth = Math.abs(steerInput) > 0.05 ? (r.isPlayer ? 5.2 : 7.5) : 10.5;
     r.steer += (steerInput - r.steer) * Math.min(1, dt * steerSmooth);
 
     if (canMove) {
-      // Kurva belok responsif yang tetap mulus di kecepatan tinggi
+      // Kurva belok progresif agar tidak terlalu liar saat sekali tekan kiri/kanan
       const speedRatio = Math.min(1, Math.abs(r.speed) / 26);
-      const speedTurnFactor = r.airborne ? 0.42 : 0.62 + 0.38 * speedRatio;
-      const progressiveSteer = Math.sign(r.steer) * Math.pow(Math.abs(r.steer), 1.12);
+      const speedTurnFactor = r.airborne ? 0.4 : 0.62 + 0.38 * speedRatio;
+      const progressiveSteer = Math.sign(r.steer) * Math.pow(Math.abs(r.steer), 1.4);
       r.rotY += progressiveSteer * turnRate * speedTurnFactor * dt;
 
       let maxSpd = baseMaxSpeed;
