@@ -582,6 +582,54 @@ const CAT_FACE_SVGS: Record<CatId, string> = {
     <rect x="19" y="13" width="4" height="1" fill="#1e293b"/>
     <rect x="19" y="16" width="4" height="1" fill="#1e293b"/>
     <rect x="9" y="17" width="6" height="1" fill="#78350f"/>
+  `,
+  garfield: `
+    <rect x="3" y="2" width="5" height="5" fill="#f97316"/>
+    <rect x="16" y="2" width="5" height="5" fill="#f97316"/>
+    <rect x="2" y="7" width="20" height="14" fill="#f97316"/>
+    <rect x="10" y="7" width="4" height="3" fill="#1e293b"/>
+    <rect x="3" y="10" width="2" height="3" fill="#1e293b"/>
+    <rect x="19" y="10" width="2" height="3" fill="#1e293b"/>
+    <rect x="6" y="10" width="5" height="5" fill="#ffffff"/>
+    <rect x="13" y="10" width="5" height="5" fill="#ffffff"/>
+    <rect x="6" y="10" width="5" height="2" fill="#ea580c"/>
+    <rect x="13" y="10" width="5" height="2" fill="#ea580c"/>
+    <rect x="8" y="12" width="2" height="2" fill="#0f172a"/>
+    <rect x="14" y="12" width="2" height="2" fill="#0f172a"/>
+    <rect x="5" y="15" width="14" height="6" fill="#fef3c7"/>
+    <rect x="10" y="14" width="4" height="2" fill="#f472b6"/>
+    <rect x="7" y="18" width="10" height="1" fill="#78350f"/>
+  `,
+  turbo: `
+    <rect x="3" y="2" width="5" height="5" fill="#ffffff"/>
+    <rect x="4" y="3" width="3" height="3" fill="#ef4444"/>
+    <rect x="16" y="2" width="5" height="5" fill="#ffffff"/>
+    <rect x="17" y="3" width="3" height="3" fill="#ef4444"/>
+    <rect x="3" y="7" width="18" height="13" fill="#ffffff"/>
+    <rect x="6" y="10" width="4" height="4" fill="#0f172a"/>
+    <rect x="7" y="11" width="1" height="1" fill="#ef4444"/>
+    <rect x="14" y="10" width="4" height="4" fill="#0f172a"/>
+    <rect x="15" y="11" width="1" height="1" fill="#ef4444"/>
+    <rect x="10" y="14" width="4" height="2" fill="#ef4444"/>
+    <rect x="8" y="17" width="8" height="1" fill="#0f172a"/>
+    <rect x="5" y="19" width="14" height="2" fill="#ef4444"/>
+    <rect x="10" y="20" width="4" height="3" fill="#facc15"/>
+  `,
+  tom: `
+    <rect x="3" y="2" width="5" height="6" fill="#60a5fa"/>
+    <rect x="4" y="4" width="3" height="3" fill="#f9a8d4"/>
+    <rect x="16" y="2" width="5" height="6" fill="#60a5fa"/>
+    <rect x="17" y="4" width="3" height="3" fill="#f9a8d4"/>
+    <rect x="3" y="7" width="18" height="14" fill="#60a5fa"/>
+    <rect x="5" y="14" width="14" height="7" fill="#ffffff"/>
+    <rect x="6" y="10" width="4" height="4" fill="#facc15"/>
+    <rect x="7" y="11" width="2" height="3" fill="#0f172a"/>
+    <rect x="14" y="10" width="4" height="4" fill="#facc15"/>
+    <rect x="15" y="11" width="2" height="3" fill="#0f172a"/>
+    <rect x="10" y="15" width="4" height="2" fill="#ef4444"/>
+    <rect x="8" y="18" width="8" height="1" fill="#334155"/>
+    <rect x="18" y="17" width="5" height="4" fill="#92400e"/>
+    <rect x="17" y="15" width="2" height="2" fill="#f472b6"/>
   `
 };
 

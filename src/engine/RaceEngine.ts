@@ -821,15 +821,8 @@ export class RaceEngine {
         // Halaman awal: kucing bersantai tenang (tidak berlari)
         this.menuCat.updateRelaxing(dt);
       } else {
-        // Pemilihan karakter: diam tenang (berdiri santai, tidak berputar terus) agar user bisa memutar sendiri!
-        this.menuCat.updateAnimation(dt, 0, 0, false, 0, 0, 0, {
-          zoomies: false,
-          catnip: false,
-          shield: false,
-          stunned: false,
-          clawFlash: 0,
-          laserTime: 0
-        });
+        // Pemilihan karakter: animasi unik masing-masing karakter (user tetap bisa drag-rotate)
+        this.menuCat.updateShowcase(dt);
       }
     }
     if (this.menuFloaterA) {

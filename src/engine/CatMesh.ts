@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CatConfig } from '../types';
+import { CatConfig, CatId } from '../types';
 import { voxelRes } from './VoxelResources';
 
 function lerp(a: number, b: number, t: number): number {
@@ -11,7 +11,9 @@ export class CatMesh {
   public readonly bodyPivot = new THREE.Group();
   public readonly shadow: THREE.Mesh;
 
-  private readonly variant: 'cat' | 'rocky' | 'dora' | 'gery' | 'meowth';
+  private readonly catId: CatId;
+  private readonly variant: 'cat' | 'rocky' | 'dora' | 'gery' | 'meowth' | 'garfield' | 'turbo' | 'tom';
+  private companionMouse: THREE.Group | null = null;
   private legFL: THREE.Group;
   private legFR: THREE.Group;
   private legBL: THREE.Group;
@@ -46,6 +48,7 @@ export class CatMesh {
 
   constructor(cat: CatConfig, label?: string) {
     this.root.add(this.bodyPivot);
+    this.catId = cat.id;
     this.variant =
       cat.id === 'rocky'
         ? 'rocky'
@@ -55,6 +58,12 @@ export class CatMesh {
         ? 'gery'
         : cat.id === 'meowth'
         ? 'meowth'
+        : cat.id === 'garfield'
+        ? 'garfield'
+        : cat.id === 'turbo'
+        ? 'turbo'
+        : cat.id === 'tom'
+        ? 'tom'
         : 'cat';
 
     // Blob shadow (ringan di GPU HP)
@@ -94,6 +103,12 @@ export class CatMesh {
       this.buildGeryModel(cat);
     } else if (this.variant === 'meowth') {
       this.buildMeowthModel(cat);
+    } else if (this.variant === 'garfield') {
+      this.buildGarfieldModel(cat);
+    } else if (this.variant === 'turbo') {
+      this.buildTurboModel(cat);
+    } else if (this.variant === 'tom') {
+      this.buildTomModel(cat);
     } else {
       this.buildStandardCatModel(cat);
     }
@@ -419,6 +434,259 @@ export class CatMesh {
     this.legBR = makeLeg(1);
   }
 
+  /**
+   * GARFIELD — Kucing oranye gembul, mata mengantuk khas, berlari dengan 2 kaki!
+   */
+  private buildGarfieldModel(cat: CatConfig): void {
+    // Tubuh gembul oranye + perut krem besar + garis belang cokelat/hitam
+    this.bodyPivot.add(voxelRes.makeTexturedBox(1.36, 1.18, 1.12, cat.primaryColor, 0, 1.16, 0, 10));
+    this.bodyPivot.add(voxelRes.makeBox(1.44, 0.84, 1.04, cat.primaryColor, 0, 1.08, 0.04));
+    this.bodyPivot.add(voxelRes.makeBox(1.02, 0.84, 0.22, cat.bellyColor, 0, 1.08, 0.56));
+    // Belang punggung
+    for (let i = 0; i < 3; i++) {
+      this.bodyPivot.add(voxelRes.makeBox(1.12, 0.14, 0.14, 0x1e293b, 0, 0.88 + i * 0.28, -0.56));
+    }
+
+    // Ekor belang oranye-hitam
+    this.tailBase = new THREE.Group();
+    this.tailBase.position.set(0, 0.86, -0.6);
+    this.tailBase.rotation.x = 0.65;
+    this.bodyPivot.add(this.tailBase);
+    this.tailBase.add(voxelRes.makeBox(0.22, 0.54, 0.22, cat.primaryColor, 0, 0.25, 0));
+    this.tailMid = new THREE.Group();
+    this.tailMid.position.set(0, 0.5, 0);
+    this.tailBase.add(this.tailMid);
+    this.tailMid.add(voxelRes.makeBox(0.22, 0.42, 0.22, 0x1e293b, 0, 0.2, 0));
+
+    // Kepala Garfield + mata mengantuk setengah tertutup + moncong besar
+    this.headGroup = new THREE.Group();
+    this.headGroup.position.set(0, 2.22, 0.06);
+    this.bodyPivot.add(this.headGroup);
+    this.headGroup.add(voxelRes.makeTexturedBox(1.24, 0.96, 1.02, cat.primaryColor, 0, 0, 0, 9));
+    // Belang pipi & dahi
+    this.headGroup.add(voxelRes.makeBox(0.16, 0.24, 0.1, 0x1e293b, 0, 0.36, 0.5));
+    this.headGroup.add(voxelRes.makeBox(0.2, 0.1, 0.1, 0x1e293b, -0.58, -0.08, 0.36));
+    this.headGroup.add(voxelRes.makeBox(0.2, 0.1, 0.1, 0x1e293b, 0.58, -0.08, 0.36));
+    // Moncong krem chubby + hidung pink
+    this.headGroup.add(voxelRes.makeBox(0.84, 0.38, 0.26, cat.bellyColor, 0, -0.22, 0.52));
+    this.headGroup.add(voxelRes.makeBox(0.2, 0.14, 0.14, 0xf472b6, 0, -0.08, 0.65));
+    this.headGroup.add(voxelRes.makeBox(0.42, 0.06, 0.08, 0x78350f, 0, -0.32, 0.65));
+    // Mata bulat + kelopak mengantuk oranye di bagian atas mata!
+    for (const side of [-1, 1]) {
+      this.headGroup.add(voxelRes.makeBox(0.32, 0.34, 0.1, 0xffffff, side * 0.2, 0.1, 0.52));
+      this.headGroup.add(voxelRes.makeBox(0.12, 0.16, 0.12, 0x0f172a, side * 0.18, 0.06, 0.54));
+      this.headGroup.add(voxelRes.makeBox(0.34, 0.15, 0.13, cat.primaryColor, side * 0.2, 0.2, 0.54)); // Half-lidded!
+    }
+    this.eyelidL = voxelRes.makeBox(0.34, 0.36, 0.15, cat.primaryColor, -0.2, 0.1, 0.54);
+    this.eyelidR = voxelRes.makeBox(0.34, 0.36, 0.15, cat.primaryColor, 0.2, 0.1, 0.54);
+    this.eyelidL.visible = false;
+    this.eyelidR.visible = false;
+    this.headGroup.add(this.eyelidL, this.eyelidR);
+
+    const makeEar = (side: number): THREE.Group => {
+      const g = new THREE.Group();
+      g.position.set(side * 0.42, 0.46, 0);
+      g.add(voxelRes.makeBox(0.28, 0.34, 0.18, cat.primaryColor, 0, 0.16, 0));
+      g.add(voxelRes.makeBox(0.16, 0.2, 0.1, 0xf9a8d4, 0, 0.14, 0.06));
+      this.headGroup.add(g);
+      return g;
+    };
+    this.earLeft = makeEar(-1);
+    this.earRight = makeEar(1);
+
+    // 2 Lengan & 2 Kaki besar bipedal
+    const makeArm = (side: number): THREE.Group => {
+      const arm = new THREE.Group();
+      arm.position.set(side * 0.78, 1.54, 0.04);
+      arm.add(voxelRes.makeBox(0.28, 0.54, 0.28, cat.primaryColor, 0, -0.26, 0));
+      arm.add(voxelRes.makeBox(0.32, 0.26, 0.32, cat.accentColor, 0, -0.56, 0.04));
+      this.bodyPivot.add(arm);
+      return arm;
+    };
+    this.legFL = makeArm(-1);
+    this.legFR = makeArm(1);
+
+    const makeFoot = (side: number): THREE.Group => {
+      const leg = new THREE.Group();
+      leg.position.set(side * 0.36, 0.62, 0.02);
+      leg.add(voxelRes.makeBox(0.36, 0.38, 0.36, cat.primaryColor, 0, -0.18, 0));
+      leg.add(voxelRes.makeBox(0.42, 0.22, 0.62, cat.accentColor, 0, -0.44, 0.12));
+      this.bodyPivot.add(leg);
+      return leg;
+    };
+    this.legBL = makeFoot(-1);
+    this.legBR = makeFoot(1);
+  }
+
+  /**
+   * TURBO — Kucing Maneki-neko kecil (Turbo Granny Dandadan) yang berlari menggunakan 2 TANGAN!
+   */
+  private buildTurboModel(cat: CatConfig): void {
+    // Tubuh kecil kompak putih + bib merah + koin emas kecil!
+    const bodyScale = 0.82;
+    this.bodyPivot.add(voxelRes.makeTexturedBox(0.92 * bodyScale, 0.94 * bodyScale, 0.82 * bodyScale, 0xffffff, 0, 1.1, 0, 6));
+    // Bib merah + koin emas Maneki-neko
+    this.bodyPivot.add(voxelRes.makeBox(0.76 * bodyScale, 0.34 * bodyScale, 0.24, 0xef4444, 0, 1.32, 0.34));
+    this.bodyPivot.add(voxelRes.makeBox(0.28, 0.36, 0.14, 0xfacc15, 0, 1.14, 0.42, 0xca8a04));
+
+    // Kepala Maneki-neko + telinga merah-putih + mata hitam tajam bernyala merah
+    this.headGroup = new THREE.Group();
+    this.headGroup.position.set(0, 1.88, 0.06);
+    this.bodyPivot.add(this.headGroup);
+    this.headGroup.add(voxelRes.makeTexturedBox(0.96, 0.8, 0.84, 0xffffff, 0, 0, 0, 6));
+    // Bercak merah & emas khas Maneki-neko
+    this.headGroup.add(voxelRes.makeBox(0.36, 0.24, 0.22, 0xef4444, -0.3, 0.34, 0.22));
+    this.headGroup.add(voxelRes.makeBox(0.3, 0.22, 0.22, 0xfacc15, 0.32, 0.34, 0.22));
+    // Mata tajam + pupil merah menyala
+    for (const side of [-1, 1]) {
+      this.headGroup.add(voxelRes.makeBox(0.22, 0.22, 0.08, 0x0f172a, side * 0.22, 0.04, 0.42));
+      this.headGroup.add(voxelRes.makeBox(0.09, 0.09, 0.1, 0xef4444, side * 0.22, 0.04, 0.43, 0xef4444));
+    }
+    this.headGroup.add(voxelRes.makeBox(0.16, 0.1, 0.1, 0xef4444, 0, -0.1, 0.45));
+    this.headGroup.add(voxelRes.makeBox(0.36, 0.06, 0.08, 0x0f172a, 0, -0.24, 0.44));
+
+    this.eyelidL = voxelRes.makeBox(0.24, 0.24, 0.12, 0xffffff, -0.22, 0.04, 0.44);
+    this.eyelidR = voxelRes.makeBox(0.24, 0.24, 0.12, 0xffffff, 0.22, 0.04, 0.44);
+    this.eyelidL.visible = false;
+    this.eyelidR.visible = false;
+    this.headGroup.add(this.eyelidL, this.eyelidR);
+
+    const makeEar = (side: number): THREE.Group => {
+      const g = new THREE.Group();
+      g.position.set(side * 0.34, 0.4, 0);
+      g.add(voxelRes.makeBox(0.24, 0.34, 0.16, 0xffffff, 0, 0.16, 0));
+      g.add(voxelRes.makeBox(0.14, 0.22, 0.1, 0xef4444, 0, 0.14, 0.05));
+      this.headGroup.add(g);
+      return g;
+    };
+    this.earLeft = makeEar(-1);
+    this.earRight = makeEar(1);
+
+    // 2 TANGAN kuat (digunakan untuk berlari handstand!) + 2 kaki mungil
+    const makeHandArm = (side: number): THREE.Group => {
+      const arm = new THREE.Group();
+      arm.position.set(side * 0.48, 1.38, 0.08);
+      arm.add(voxelRes.makeBox(0.24, 0.62, 0.24, 0xffffff, 0, -0.3, 0));
+      arm.add(voxelRes.makeBox(0.3, 0.22, 0.32, 0xfacc15, 0, -0.68, 0.04)); // Cakar emas!
+      this.bodyPivot.add(arm);
+      return arm;
+    };
+    this.legFL = makeHandArm(-1);
+    this.legFR = makeHandArm(1);
+
+    const makeTinyLeg = (side: number): THREE.Group => {
+      const leg = new THREE.Group();
+      leg.position.set(side * 0.22, 0.72, -0.02);
+      leg.add(voxelRes.makeBox(0.22, 0.38, 0.22, 0xffffff, 0, -0.2, 0));
+      leg.add(voxelRes.makeBox(0.26, 0.16, 0.3, 0xef4444, 0, -0.44, 0.04));
+      this.bodyPivot.add(leg);
+      return leg;
+    };
+    this.legBL = makeTinyLeg(-1);
+    this.legBR = makeTinyLeg(1);
+
+    this.tailBase = new THREE.Group();
+    this.tailBase.position.set(0, 0.88, -0.42);
+    this.tailBase.rotation.x = 0.6;
+    this.bodyPivot.add(this.tailBase);
+    this.tailBase.add(voxelRes.makeBox(0.18, 0.44, 0.18, cat.secondaryColor, 0, 0.2, 0));
+  }
+
+  /**
+   * TOM — Kucing biru-abu & putih berjalan 2 kaki, diikuti tikus kecil cokelat (Jerry)!
+   */
+  private buildTomModel(cat: CatConfig): void {
+    // Tubuh ramping biru-abu + dada putih
+    this.bodyPivot.add(voxelRes.makeTexturedBox(0.92, 1.12, 0.76, cat.primaryColor, 0, 1.24, 0, 9));
+    this.bodyPivot.add(voxelRes.makeBox(0.64, 0.86, 0.18, 0xffffff, 0, 1.18, 0.36));
+
+    // Ekor biru panjang berujung putih
+    this.tailBase = new THREE.Group();
+    this.tailBase.position.set(0, 0.86, -0.42);
+    this.tailBase.rotation.x = 0.68;
+    this.bodyPivot.add(this.tailBase);
+    this.tailBase.add(voxelRes.makeBox(0.18, 0.56, 0.18, cat.primaryColor, 0, 0.26, 0));
+    this.tailMid = new THREE.Group();
+    this.tailMid.position.set(0, 0.52, 0);
+    this.tailMid.rotation.x = 0.35;
+    this.tailBase.add(this.tailMid);
+    this.tailMid.add(voxelRes.makeBox(0.16, 0.44, 0.16, cat.primaryColor, 0, 0.2, 0));
+    this.tailTip = new THREE.Group();
+    this.tailTip.position.set(0, 0.42, 0);
+    this.tailMid.add(this.tailTip);
+    this.tailTip.add(voxelRes.makeBox(0.2, 0.28, 0.2, 0xffffff, 0, 0.14, 0));
+
+    // Kepala Tom biru + pipi/moncong putih + alis ekspresif!
+    this.headGroup = new THREE.Group();
+    this.headGroup.position.set(0, 2.22, 0.06);
+    this.bodyPivot.add(this.headGroup);
+    this.headGroup.add(voxelRes.makeTexturedBox(1.06, 0.9, 0.88, cat.primaryColor, 0, 0, 0, 8));
+    this.headGroup.add(voxelRes.makeBox(0.76, 0.36, 0.24, 0xffffff, 0, -0.2, 0.44));
+    this.headGroup.add(voxelRes.makeBox(0.18, 0.12, 0.12, 0xef4444, 0, -0.06, 0.57));
+    for (const side of [-1, 1]) {
+      this.headGroup.add(voxelRes.makeBox(0.24, 0.28, 0.08, 0xfacc15, side * 0.22, 0.12, 0.45));
+      this.headGroup.add(voxelRes.makeBox(0.1, 0.2, 0.1, 0x0f172a, side * 0.22, 0.1, 0.46));
+      this.headGroup.add(voxelRes.makeBox(0.26, 0.07, 0.08, 0x1e293b, side * 0.22, 0.3, 0.46));
+      this.headGroup.add(voxelRes.makeBox(0.36, 0.04, 0.04, 0x0f172a, side * 0.48, -0.14, 0.48));
+    }
+
+    this.eyelidL = voxelRes.makeBox(0.26, 0.3, 0.12, cat.primaryColor, -0.22, 0.12, 0.46);
+    this.eyelidR = voxelRes.makeBox(0.26, 0.3, 0.12, cat.primaryColor, 0.22, 0.12, 0.46);
+    this.eyelidL.visible = false;
+    this.eyelidR.visible = false;
+    this.headGroup.add(this.eyelidL, this.eyelidR);
+
+    const makeEar = (side: number): THREE.Group => {
+      const g = new THREE.Group();
+      g.position.set(side * 0.34, 0.45, 0);
+      g.add(voxelRes.makeBox(0.26, 0.44, 0.18, cat.primaryColor, 0, 0.2, 0));
+      g.add(voxelRes.makeBox(0.14, 0.28, 0.1, 0xf9a8d4, 0, 0.18, 0.05));
+      this.headGroup.add(g);
+      return g;
+    };
+    this.earLeft = makeEar(-1);
+    this.earRight = makeEar(1);
+
+    // 2 Lengan & 2 Kaki bipedal Tom
+    const makeArm = (side: number): THREE.Group => {
+      const arm = new THREE.Group();
+      arm.position.set(side * 0.58, 1.62, 0.02);
+      arm.add(voxelRes.makeBox(0.22, 0.56, 0.22, cat.primaryColor, 0, -0.26, 0));
+      arm.add(voxelRes.makeBox(0.26, 0.22, 0.26, 0xffffff, 0, -0.58, 0.04));
+      this.bodyPivot.add(arm);
+      return arm;
+    };
+    this.legFL = makeArm(-1);
+    this.legFR = makeArm(1);
+
+    const makeLeg = (side: number): THREE.Group => {
+      const leg = new THREE.Group();
+      leg.position.set(side * 0.26, 0.7, 0);
+      leg.add(voxelRes.makeBox(0.24, 0.44, 0.24, cat.primaryColor, 0, -0.22, 0));
+      leg.add(voxelRes.makeBox(0.3, 0.2, 0.48, 0xffffff, 0, -0.52, 0.1));
+      this.bodyPivot.add(leg);
+      return leg;
+    };
+    this.legBL = makeLeg(-1);
+    this.legBR = makeLeg(1);
+
+    // TIKUS KECIL COKLAT (Jerry!) ikut berlari mengikuti Tom!
+    const mouse = new THREE.Group();
+    mouse.position.set(-1.15, 0.24, -1.05);
+    mouse.add(voxelRes.makeBox(0.36, 0.34, 0.48, 0x92400e, 0, 0.16, 0)); // Badan cokelat
+    mouse.add(voxelRes.makeBox(0.24, 0.2, 0.18, 0xfde68a, 0, 0.1, 0.18)); // Perut krem
+    mouse.add(voxelRes.makeBox(0.34, 0.3, 0.32, 0x92400e, 0, 0.34, 0.2)); // Kepala
+    mouse.add(voxelRes.makeBox(0.2, 0.2, 0.08, 0x92400e, -0.18, 0.54, 0.16)); // Telinga kiri
+    mouse.add(voxelRes.makeBox(0.12, 0.12, 0.1, 0xf9a8d4, -0.18, 0.54, 0.18));
+    mouse.add(voxelRes.makeBox(0.2, 0.2, 0.08, 0x92400e, 0.18, 0.54, 0.16)); // Telinga kanan
+    mouse.add(voxelRes.makeBox(0.12, 0.12, 0.1, 0xf9a8d4, 0.18, 0.54, 0.18));
+    mouse.add(voxelRes.makeBox(0.08, 0.08, 0.08, 0x0f172a, -0.09, 0.38, 0.37)); // Mata
+    mouse.add(voxelRes.makeBox(0.08, 0.08, 0.08, 0x0f172a, 0.09, 0.38, 0.37));
+    mouse.add(voxelRes.makeBox(0.08, 0.08, 0.42, 0xf472b6, 0, 0.16, -0.4)); // Ekor pink panjang
+    this.root.add(mouse);
+    this.companionMouse = mouse;
+  }
+
   private buildStandardCatModel(cat: CatConfig): void {
 
     const bodyW = cat.fluffy ? 1.24 : 1.0;
@@ -636,8 +904,8 @@ export class CatMesh {
       return;
     }
 
-    if (this.variant === 'dora' || this.variant === 'meowth') {
-      // Dora & Meowth: berdiri santai goyang ceria sambil melambaikan tangan!
+    if (this.variant === 'dora' || this.variant === 'meowth' || this.variant === 'garfield' || this.variant === 'tom') {
+      // Karakter bipedal: berdiri santai goyang ceria sambil bernapas!
       const breath = Math.sin(t * 2.4) * 0.03;
       this.bodyPivot.position.y = lerp(this.bodyPivot.position.y, breath, k);
       this.bodyPivot.rotation.set(0, 0, Math.sin(t * 1.4) * 0.06);
@@ -649,8 +917,30 @@ export class CatMesh {
       this.legBL.rotation.x = lerp(this.legBL.rotation.x, 0, k);
       this.legBR.rotation.x = lerp(this.legBR.rotation.x, 0, k);
       this.tailBase.rotation.z = Math.sin(t * 2.2) * 0.26;
+      if (this.companionMouse) {
+        this.companionMouse.position.x = -1.15 + Math.sin(t * 1.8) * 0.25;
+        this.companionMouse.position.y = 0.24 + Math.abs(Math.sin(t * 4.5)) * 0.14;
+        this.companionMouse.position.z = -0.75 + Math.cos(t * 1.8) * 0.35;
+        this.companionMouse.rotation.y = Math.sin(t * 1.8) * 0.4;
+      }
       this.shadow.position.y = 0.06;
       this.shadow.scale.set(2.2, 2.2, 1);
+      this.hideOverlays();
+      return;
+    }
+
+    if (this.variant === 'turbo') {
+      // Turbo (Maneki-neko): duduk manis sambil melambaikan satu tangan pemanggil keberuntungan!
+      this.bodyPivot.position.y = lerp(this.bodyPivot.position.y, -0.1, k);
+      this.bodyPivot.rotation.set(0, 0, Math.sin(t * 1.6) * 0.04);
+      this.bodyPivot.scale.set(1, 1, 1);
+      this.legFL.rotation.x = -2.2 + Math.sin(t * 5.2) * 0.35; // Lambaian tangan Maneki-neko!
+      this.legFR.rotation.x = 0.15;
+      this.legBL.rotation.x = -0.8;
+      this.legBR.rotation.x = -0.8;
+      this.headGroup.rotation.y = Math.sin(t * 1.1) * 0.18;
+      this.shadow.position.y = 0.06;
+      this.shadow.scale.set(1.9, 1.9, 1);
       this.hideOverlays();
       return;
     }
@@ -711,6 +1001,193 @@ export class CatMesh {
     this.hideOverlays();
   }
 
+  /**
+   * Animasi Showcase Unik di Halaman Pemilihan Karakter (berbeda-beda untuk setiap karakter!)
+   */
+  public updateShowcase(dt: number): void {
+    this.runPhase += dt;
+    this.updateBlink(dt);
+    const t = this.runPhase;
+    const k = Math.min(1, dt * 12);
+    this.hideOverlays();
+    this.shadow.position.y = 0.06;
+    this.shadow.scale.set(2.4, 2.7, 1);
+
+    switch (this.catId) {
+      case 'oyen': {
+        // Oyen: tinju cakar bayangan bersemangat & ekor tegak goyang cepat!
+        this.bodyPivot.position.y = Math.abs(Math.sin(t * 4.2)) * 0.22 - 0.05;
+        this.bodyPivot.rotation.set(-0.22, Math.sin(t * 2.1) * 0.16, 0);
+        this.legFL.rotation.x = -1.25 + Math.sin(t * 9.5) * 0.65;
+        this.legFR.rotation.x = -1.25 - Math.sin(t * 9.5) * 0.65;
+        this.legBL.rotation.x = 0.25;
+        this.legBR.rotation.x = 0.25;
+        this.tailBase.rotation.z = Math.sin(t * 7) * 0.48;
+        this.tailMid.rotation.z = Math.sin(t * 7 - 0.6) * 0.52;
+        this.tailTip.rotation.z = Math.sin(t * 7 - 1.2) * 0.55;
+        this.headGroup.rotation.y = Math.sin(t * 2.5) * 0.2;
+        break;
+      }
+      case 'tuxedo': {
+        // Tuxedo: membungkuk hormat ala gentleman & goyang elegan!
+        const bow = Math.max(0, Math.sin(t * 2.0)) * 0.35;
+        this.bodyPivot.position.y = Math.sin(t * 4.0) * 0.05;
+        this.bodyPivot.rotation.set(bow, Math.sin(t * 1.4) * 0.22, 0);
+        this.legFL.rotation.x = -0.35 + bow;
+        this.legFR.rotation.x = 0.1;
+        this.legBL.rotation.x = 0;
+        this.legBR.rotation.x = 0;
+        this.headGroup.rotation.x = bow * 0.4;
+        this.tailBase.rotation.z = Math.sin(t * 3.0) * 0.32;
+        break;
+      }
+      case 'sphynx': {
+        // Sphynx: pemanasan lari kecil di tempat dengan kecepatan tinggi!
+        const p = t * 14;
+        this.bodyPivot.position.y = Math.abs(Math.sin(p)) * 0.18;
+        this.bodyPivot.rotation.x = Math.cos(p) * 0.08;
+        this.legFL.rotation.x = Math.sin(p) * 0.85;
+        this.legFR.rotation.x = -Math.sin(p) * 0.85;
+        this.legBL.rotation.x = -Math.sin(p) * 0.85;
+        this.legBR.rotation.x = Math.sin(p) * 0.85;
+        this.earLeft.rotation.x = Math.sin(t * 12) * 0.18;
+        this.earRight.rotation.x = -Math.sin(t * 12) * 0.18;
+        break;
+      }
+      case 'persia': {
+        // Persia: peregangan anggun & mengibas ekor mewah!
+        const stretch = Math.sin(t * 1.6) * 0.18;
+        this.bodyPivot.position.y = 0.04;
+        this.bodyPivot.rotation.set(stretch, Math.sin(t * 0.9) * 0.12, 0);
+        this.legFL.rotation.x = -0.45 - Math.max(0, stretch) * 1.2;
+        this.legFR.rotation.x = -0.45 - Math.max(0, stretch) * 1.2;
+        this.tailBase.rotation.z = Math.sin(t * 2.4) * 0.55;
+        this.tailMid.rotation.z = Math.sin(t * 2.4 - 0.7) * 0.6;
+        this.headGroup.rotation.z = Math.sin(t * 1.6) * 0.14;
+        break;
+      }
+      case 'calico': {
+        // Calico: mengetuk-ngetuk cakar imut & miringkan kepala penuh rasa ingin tahu!
+        this.bodyPivot.position.y = Math.abs(Math.sin(t * 3.6)) * 0.1;
+        this.legFL.rotation.x = -0.7 + Math.sin(t * 7.2) * 0.45;
+        this.legFR.rotation.x = -0.2;
+        this.headGroup.rotation.z = Math.sin(t * 2.2) * 0.28;
+        this.headGroup.rotation.y = Math.cos(t * 1.8) * 0.25;
+        this.tailBase.rotation.z = Math.sin(t * 4.5) * 0.35;
+        break;
+      }
+      case 'kampung': {
+        // Kucing Kampung: kuda-kuda petarung gang siap menerkam!
+        this.bodyPivot.position.y = Math.abs(Math.sin(t * 5.0)) * 0.14;
+        this.bodyPivot.rotation.set(0.08, Math.sin(t * 2.5) * 0.25, 0);
+        this.legFL.rotation.x = -0.9 + Math.max(0, Math.sin(t * 6.0)) * 0.7;
+        this.legFR.rotation.x = -0.4;
+        this.earLeft.rotation.x = -0.25;
+        this.tailBase.rotation.z = Math.sin(t * 6) * 0.45;
+        break;
+      }
+      case 'rocky': {
+        // Rocky: sesekali melompat berputar 360 derajat kocak lalu diam lagi!
+        const cycle = t % 2.8;
+        if (cycle < 0.75) {
+          const p = cycle / 0.75;
+          this.bodyPivot.position.y = Math.sin(p * Math.PI) * 1.25;
+          this.bodyPivot.rotation.set(0, p * Math.PI * 2, Math.sin(p * Math.PI) * 0.2);
+        } else {
+          this.bodyPivot.position.y = lerp(this.bodyPivot.position.y, 0, k);
+          this.bodyPivot.rotation.set(0, 0, Math.sin(t * 2.2) * 0.05);
+        }
+        this.scarfSeg1.rotation.y = Math.sin(t * 5) * 0.3;
+        this.scarfSeg2.rotation.y = Math.sin(t * 5 - 0.8) * 0.4;
+        break;
+      }
+      case 'dora': {
+        // Dora: menari gembira mengayun 2 lengan ke atas & menggoyangkan pinggul!
+        this.bodyPivot.position.y = Math.abs(Math.sin(t * 4.8)) * 0.24;
+        this.bodyPivot.rotation.set(0, Math.sin(t * 2.4) * 0.22, Math.sin(t * 4.8) * 0.12);
+        this.legFL.rotation.x = -1.6 + Math.sin(t * 6.5) * 0.65;
+        this.legFR.rotation.x = -1.6 - Math.sin(t * 6.5) * 0.65;
+        this.legBL.rotation.x = Math.sin(t * 4.8) * 0.35;
+        this.legBR.rotation.x = -Math.sin(t * 4.8) * 0.35;
+        this.headGroup.rotation.z = Math.sin(t * 4.8) * 0.12;
+        break;
+      }
+      case 'gery': {
+        // Gery: menggeliat memanjang ke atas sambil melihat sekeliling dengan tangkai mata!
+        const stretch = Math.sin(t * 2.8) * 0.16;
+        this.bodyPivot.position.y = 0;
+        this.bodyPivot.scale.set(1 - stretch * 0.4, 1 + stretch * 0.8, 1 + stretch * 0.6);
+        this.headGroup.rotation.y = Math.sin(t * 1.8) * 0.35;
+        this.earLeft.rotation.z = 0.15 + Math.sin(t * 3.6) * 0.22;
+        this.earRight.rotation.z = -0.15 - Math.cos(t * 3.6) * 0.22;
+        break;
+      }
+      case 'meowth': {
+        // Meowth: jalan gaya di tempat + memamerkan koin emas di dahi!
+        const p = t * 6.5;
+        this.bodyPivot.position.y = Math.abs(Math.sin(p)) * 0.16;
+        this.bodyPivot.rotation.set(0.05, Math.sin(t * 1.6) * 0.32, Math.sin(p) * 0.08);
+        this.legBL.rotation.x = Math.sin(p) * 0.55;
+        this.legBR.rotation.x = -Math.sin(p) * 0.55;
+        this.legFL.rotation.x = -Math.sin(p) * 0.65 - 0.35;
+        this.legFR.rotation.x = Math.sin(p) * 0.65 - 0.35;
+        this.headGroup.rotation.x = Math.sin(t * 2.8) * 0.15;
+        this.tailBase.rotation.z = Math.sin(t * 5) * 0.4;
+        break;
+      }
+      case 'garfield': {
+        // Garfield: menguap malas sambil menepuk-nepuk perut buncitnya!
+        const breath = Math.sin(t * 2.2) * 0.08;
+        this.bodyPivot.position.y = breath * 0.4;
+        this.bodyPivot.rotation.set(-0.08, Math.sin(t * 1.2) * 0.16, Math.sin(t * 2.2) * 0.06);
+        this.bodyPivot.scale.set(1 + breath * 0.6, 1 - breath * 0.4, 1 + breath * 0.5);
+        this.legFL.rotation.x = -0.95 + Math.sin(t * 5.2) * 0.3;
+        this.legFR.rotation.x = -0.95 - Math.sin(t * 5.2) * 0.3;
+        this.headGroup.rotation.z = Math.sin(t * 1.5) * 0.14;
+        this.tailBase.rotation.z = Math.sin(t * 2.6) * 0.25;
+        break;
+      }
+      case 'turbo': {
+        // Turbo: handstand bertumpu 2 tangan + kaki melayang + getar kecepatan turbo!
+        const handstand = Math.sin(t * 3.0) > 0.0;
+        if (handstand) {
+          this.bodyPivot.position.y = 0.72 + Math.abs(Math.sin(t * 14)) * 0.12;
+          this.bodyPivot.rotation.set(1.25, 0, Math.sin(t * 14) * 0.08);
+          this.legFL.rotation.x = -1.2 + Math.sin(t * 16) * 0.45;
+          this.legFR.rotation.x = -1.2 - Math.sin(t * 16) * 0.45;
+          this.legBL.rotation.x = 0.45 + Math.sin(t * 10) * 0.25;
+          this.legBR.rotation.x = 0.45 - Math.sin(t * 10) * 0.25;
+          this.headGroup.rotation.x = -0.8;
+        } else {
+          this.bodyPivot.position.y = Math.abs(Math.sin(t * 8)) * 0.15;
+          this.bodyPivot.rotation.set(0, Math.sin(t * 4) * 0.2, 0);
+          this.legFL.rotation.x = -2.2 + Math.sin(t * 10) * 0.4;
+          this.legFR.rotation.x = 0.1;
+          this.headGroup.rotation.x = 0;
+        }
+        break;
+      }
+      case 'tom': {
+        // Tom: mengendap-endap mengawasi Jerry yang berlari mengitarinya!
+        this.bodyPivot.position.y = Math.abs(Math.sin(t * 5.0)) * 0.12;
+        this.bodyPivot.rotation.set(0.18, Math.sin(t * 1.8) * 0.4, 0);
+        this.legBL.rotation.x = Math.sin(t * 5.0) * 0.45;
+        this.legBR.rotation.x = -Math.sin(t * 5.0) * 0.45;
+        this.legFL.rotation.x = -0.85 + Math.sin(t * 5.0) * 0.35;
+        this.legFR.rotation.x = -0.85 - Math.sin(t * 5.0) * 0.35;
+        this.headGroup.rotation.x = 0.22;
+        this.headGroup.rotation.y = Math.sin(t * 2.4) * 0.38;
+        if (this.companionMouse) {
+          const orbit = t * 3.2;
+          this.companionMouse.position.x = Math.cos(orbit) * 1.55;
+          this.companionMouse.position.z = Math.sin(orbit) * 1.55;
+          this.companionMouse.position.y = 0.24 + Math.abs(Math.sin(t * 11)) * 0.22;
+          this.companionMouse.rotation.y = -orbit;
+        }
+        break;
+      }
+    }
+  }
   private hideOverlays(): void {
     this.shieldBox.visible = false;
     this.catnipAura.visible = false;
@@ -748,7 +1225,7 @@ export class CatMesh {
       return;
     }
 
-    if (this.variant === 'dora' || this.variant === 'meowth') {
+    if (this.variant === 'dora' || this.variant === 'meowth' || this.variant === 'garfield' || this.variant === 'tom' || this.variant === 'turbo') {
       this.bodyPivot.position.y = hopHeight;
       this.bodyPivot.rotation.set(-0.08, Math.sin(t * 2.6) * 0.28, Math.sin(t * hopFreq * 0.5) * 0.1);
       this.bodyPivot.scale.set(1, 1, 1);
@@ -759,6 +1236,11 @@ export class CatMesh {
       this.headGroup.rotation.y = Math.sin(t * 2.4) * 0.24;
       this.headGroup.rotation.z = Math.sin(t * 4.5) * 0.12;
       this.tailBase.rotation.z = Math.sin(t * 10) * 0.48;
+      if (this.companionMouse) {
+        this.companionMouse.position.x = -1.25 + Math.sin(t * 5) * 0.35;
+        this.companionMouse.position.y = 0.24 + Math.abs(Math.sin(t * 8)) * 0.45;
+        this.companionMouse.position.z = 0.35;
+      }
       return;
     }
 
@@ -830,7 +1312,7 @@ export class CatMesh {
       return;
     }
 
-    if (this.variant === 'dora' || this.variant === 'meowth') {
+    if (this.variant === 'dora' || this.variant === 'meowth' || this.variant === 'garfield' || this.variant === 'tom' || this.variant === 'turbo') {
       this.bodyPivot.position.y = lerp(this.bodyPivot.position.y, -0.18 + sigh, k);
       this.bodyPivot.rotation.set(0.22, 0, Math.sin(t * 1.6) * 0.07);
       this.bodyPivot.scale.set(1.04, 0.92, 1.04);
@@ -987,8 +1469,34 @@ export class CatMesh {
         this.earLeft.rotation.x = lerp(this.earLeft.rotation.x, 0, smoothK);
         this.earRight.rotation.x = lerp(this.earRight.rotation.x, 0, smoothK);
       }
-    } else if (this.variant === 'dora' || this.variant === 'meowth') {
-      // Animasi Bipedal 2 KAKI (untuk Dora & Meowth!)
+    } else if (this.variant === 'turbo') {
+      // Animasi TURBO (Maneki-neko): berlari cepat dengan 2 TANGAN (handstand sprint!)
+      if (airborne) {
+        this.bodyPivot.position.y = lerp(this.bodyPivot.position.y, 0, smoothK);
+        this.bodyPivot.rotation.x = stuntSpin !== 0 ? stuntSpin : lerp(this.bodyPivot.rotation.x, 0.3, smoothK);
+        this.legFL.rotation.x = -1.8;
+        this.legFR.rotation.x = -1.8;
+      } else if (absSpeed > 1.2) {
+        const handStride = Math.sin(this.runPhase * 1.35) * 1.05 * Math.min(1, speedFactor + 0.25);
+        // Badan condong ke depan bertumpu pada kedua tangan!
+        this.bodyPivot.position.y = lerp(this.bodyPivot.position.y, 0.68 + Math.abs(Math.cos(this.runPhase * 1.35)) * 0.22 * speedFactor, smoothK);
+        this.bodyPivot.rotation.x = lerp(this.bodyPivot.rotation.x, 1.28, smoothK);
+        this.legFL.rotation.x = lerp(this.legFL.rotation.x, -1.25 + handStride, smoothK);
+        this.legFR.rotation.x = lerp(this.legFR.rotation.x, -1.25 - handStride, smoothK);
+        // Kedua kaki belakang terangkat tinggi di udara!
+        this.legBL.rotation.x = lerp(this.legBL.rotation.x, 0.45 + Math.sin(this.runPhase) * 0.25, smoothK);
+        this.legBR.rotation.x = lerp(this.legBR.rotation.x, 0.45 - Math.sin(this.runPhase) * 0.25, smoothK);
+        this.headGroup.rotation.x = lerp(this.headGroup.rotation.x, -0.85, smoothK);
+      } else {
+        this.bodyPivot.position.y = lerp(this.bodyPivot.position.y, 0, smoothK);
+        this.bodyPivot.rotation.x = lerp(this.bodyPivot.rotation.x, 0, smoothK);
+        this.legFL.rotation.x = -2.2 + Math.sin(this.runPhase * 0.8) * 0.3;
+        this.legFR.rotation.x = 0.1;
+        this.legBL.rotation.x = 0;
+        this.legBR.rotation.x = 0;
+      }
+    } else if (this.variant === 'dora' || this.variant === 'meowth' || this.variant === 'garfield' || this.variant === 'tom') {
+      // Animasi Bipedal 2 KAKI (untuk Dora, Meowth, Garfield, dan Tom!)
       if (airborne) {
         this.legFL.rotation.x = lerp(this.legFL.rotation.x, -2.1, smoothK); // Tangan terangkat ceria saat lompat!
         this.legFR.rotation.x = lerp(this.legFR.rotation.x, -2.1, smoothK);
@@ -1004,7 +1512,7 @@ export class CatMesh {
         // 2 Lengan berlawanan arah dengan kaki
         this.legFL.rotation.x = lerp(this.legFL.rotation.x, -stride * 1.15, smoothK);
         this.legFR.rotation.x = lerp(this.legFR.rotation.x, stride * 1.15, smoothK);
-        // Pantulan tubuh gemuk & goyangan waddle lucu
+        // Pantulan tubuh & goyangan lari
         this.bodyPivot.position.y = lerp(this.bodyPivot.position.y, Math.abs(Math.cos(this.runPhase)) * 0.22 * speedFactor, smoothK);
         this.bodyPivot.rotation.x = lerp(this.bodyPivot.rotation.x, 0.16 * speedFactor, smoothK);
       } else {
@@ -1014,6 +1522,20 @@ export class CatMesh {
         this.legFR.rotation.x = lerp(this.legFR.rotation.x, 0, smoothK);
         this.bodyPivot.position.y = lerp(this.bodyPivot.position.y, Math.sin(this.runPhase * 0.5) * 0.03, smoothK);
         this.bodyPivot.rotation.x = lerp(this.bodyPivot.rotation.x, 0, smoothK);
+      }
+      // Animasi tikus kecil cokelat (Jerry) berlari mengikuti di samping/belakang Tom!
+      if (this.companionMouse) {
+        if (absSpeed > 1.2) {
+          this.companionMouse.position.x = -1.2 + Math.sin(this.runPhase * 0.4) * 0.28;
+          this.companionMouse.position.y = 0.22 + Math.abs(Math.sin(this.runPhase * 1.6)) * 0.24;
+          this.companionMouse.position.z = -1.05 + Math.cos(this.runPhase * 0.5) * 0.18;
+          this.companionMouse.rotation.y = Math.sin(this.runPhase * 0.4) * 0.18;
+        } else {
+          this.companionMouse.position.x = -1.15;
+          this.companionMouse.position.y = 0.22 + Math.abs(Math.sin(this.runPhase * 0.9)) * 0.06;
+          this.companionMouse.position.z = -0.95;
+          this.companionMouse.rotation.y = 0.1;
+        }
       }
     } else if (airborne) {
       // Lompatan bergaya & lentur di udara

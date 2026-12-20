@@ -8,7 +8,10 @@ export type CatId =
   | 'rocky'
   | 'dora'
   | 'gery'
-  | 'meowth';
+  | 'meowth'
+  | 'garfield'
+  | 'turbo'
+  | 'tom';
 
 export type Difficulty = 'MUDAH' | 'SEDANG' | 'SULIT';
 
