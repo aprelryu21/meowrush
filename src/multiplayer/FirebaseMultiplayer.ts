@@ -17,6 +17,7 @@ import {
   CatId,
   MultiplayerPlayer,
   MultiplayerRoom,
+  RacerHudInfo,
   SyncPlayerPacket
 } from '../types';
 import { getSavedPlayerName, savePlayerName } from '../storage/ProgressStore';
@@ -463,12 +464,31 @@ export class FirebaseMultiplayer {
         sanitizeForFirebase({
           status: 'playing',
           raceStartAt: Date.now() + 800,
+          finishedAt: 0,
+          finalStandings: null,
           updatedAt: Date.now()
         })
       );
       return true;
     } catch {
       return false;
+    }
+  }
+
+  public async finishRaceRoom(standings: RacerHudInfo[]): Promise<void> {
+    if (!this.db || !this.currentRoomCode) return;
+    try {
+      await update(
+        ref(this.db, `${ROOT_ROOMS}/${this.currentRoomCode}`),
+        sanitizeForFirebase({
+          status: 'finished',
+          finishedAt: Date.now(),
+          finalStandings: standings,
+          updatedAt: Date.now()
+        })
+      );
+    } catch {
+      // Ignore transient network errors
     }
   }
 
@@ -480,6 +500,8 @@ export class FirebaseMultiplayer {
         sanitizeForFirebase({
           status: 'lobby',
           raceStartAt: 0,
+          finishedAt: 0,
+          finalStandings: null,
           updatedAt: Date.now()
         })
       );

@@ -213,6 +213,34 @@ export class SoundEngine {
       this.tone(n, n * 1.02, 0.22, 'triangle', 0.14, i * 0.11);
     });
   }
+
+  public playVictory(): void {
+    const fanfare = [
+      { f: 523, d: 0.14, t: 0 },
+      { f: 659, d: 0.14, t: 0.12 },
+      { f: 784, d: 0.14, t: 0.24 },
+      { f: 1046, d: 0.38, t: 0.36 },
+      { f: 784, d: 0.16, t: 0.56 },
+      { f: 1046, d: 0.52, t: 0.72 }
+    ];
+    fanfare.forEach((n) => {
+      this.tone(n.f, n.f * 1.01, n.d, 'triangle', 0.15, n.t);
+      this.tone(n.f * 0.5, n.f * 0.5, n.d, 'square', 0.06, n.t);
+    });
+  }
+
+  public playDefeat(): void {
+    const sad = [
+      { f: 440, e: 415, d: 0.28, t: 0 },
+      { f: 415, e: 370, d: 0.28, t: 0.26 },
+      { f: 370, e: 311, d: 0.32, t: 0.52 },
+      { f: 294, e: 220, d: 0.58, t: 0.82 }
+    ];
+    sad.forEach((n) => {
+      this.tone(n.f, n.e, n.d, 'triangle', 0.13, n.t);
+    });
+    this.tone(540, 320, 0.36, 'sine', 0.08, 1.12);
+  }
 }
 
 export const soundEngine = new SoundEngine();

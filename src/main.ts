@@ -39,6 +39,14 @@ function bootstrap(): void {
         );
         result.unlockedNextLevel = unlockedNext;
       }
+      if (result.mode === 'multiplayer') {
+        mp.finishRaceRoom(result.standings).catch(() => {});
+      }
+      if (result.won) {
+        soundEngine.playVictory();
+      } else {
+        soundEngine.playDefeat();
+      }
       mp.unsubscribeSync();
       ui?.showRaceResult(result);
     },
@@ -59,6 +67,9 @@ function bootstrap(): void {
           engine.applyRemoteSync(playerId, packet);
         });
       }
+    },
+    onRemoteRaceFinished: (standings) => {
+      engine.forceFinishMultiplayer(standings);
     },
     onBackToMenu: () => {
       soundEngine.setMusicMode('menu');

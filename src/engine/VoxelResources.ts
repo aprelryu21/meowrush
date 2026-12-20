@@ -7,6 +7,7 @@ class VoxelResources {
   private lambertCache = new Map<string, THREE.MeshLambertMaterial>();
   private basicCache = new Map<string, THREE.MeshBasicMaterial>();
   private noiseTexCache = new Map<string, THREE.CanvasTexture>();
+  private skyTexCache = new Map<string, THREE.CanvasTexture>();
   private shadowMaterial: THREE.MeshBasicMaterial | null = null;
   private checkeredTexture: THREE.CanvasTexture | null = null;
   private windowTexture: THREE.CanvasTexture | null = null;
@@ -24,6 +25,70 @@ class VoxelResources {
       this.lambertCache.set(key, mat);
     }
     return mat;
+  }
+
+  public getTexturedLambert(color: number, contrast = 10): THREE.MeshLambertMaterial {
+    const key = `tex_${color}_${contrast}`;
+    let mat = this.lambertCache.get(key);
+    if (!mat) {
+      const tex = this.getVoxelTileTexture(color, 1, 1, contrast);
+      mat = new THREE.MeshLambertMaterial({ map: tex });
+      this.lambertCache.set(key, mat);
+    }
+    return mat;
+  }
+
+  /**
+   * Gradient sky dome texture bergaya voxel (dengan bintang berkedip untuk malam hari).
+   */
+  public getSkyDomeTexture(topHex: number, horizonHex: number, isNight: boolean): THREE.CanvasTexture {
+    const key = `${topHex}_${horizonHex}_${isNight ? 'n' : 'd'}`;
+    const cached = this.skyTexCache.get(key);
+    if (cached) return cached;
+
+    const w = 128;
+    const h = 128;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      const topCol = '#' + topHex.toString(16).padStart(6, '0');
+      const horCol = '#' + horizonHex.toString(16).padStart(6, '0');
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, topCol);
+      grad.addColorStop(0.52, horCol);
+      grad.addColorStop(1, horCol);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Subtle atmospheric horizontal bands (stylized voxel sky)
+      ctx.fillStyle = 'rgba(255,255,255,0.05)';
+      for (let y = 16; y < 70; y += 12) {
+        ctx.fillRect(0, y, w, 3);
+      }
+
+      if (isNight) {
+        let seed = 7919;
+        const rand = () => {
+          seed = (seed * 16807) % 2147483647;
+          return (seed - 1) / 2147483646;
+        };
+        for (let i = 0; i < 90; i++) {
+          const sx = Math.floor(rand() * w);
+          const sy = Math.floor(rand() * (h * 0.5));
+          const sz = rand() < 0.2 ? 2 : 1;
+          ctx.fillStyle = rand() < 0.3 ? '#fef08a' : '#f8fafc';
+          ctx.fillRect(sx, sy, sz, sz);
+        }
+      }
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.LinearFilter;
+    this.skyTexCache.set(key, tex);
+    return tex;
   }
 
   public getBasic(color: number, opacity = 1): THREE.MeshBasicMaterial {
@@ -185,6 +250,53 @@ class VoxelResources {
     mesh.scale.set(w, h, d);
     mesh.position.set(x, y, z);
     return mesh;
+  }
+
+  public makeTexturedBox(
+    w: number,
+    h: number,
+    d: number,
+    color: number,
+    x = 0,
+    y = 0,
+    z = 0,
+    contrast = 11
+  ): THREE.Mesh {
+    const mesh = new THREE.Mesh(this.unitBox, this.getTexturedLambert(color, contrast));
+    mesh.scale.set(w, h, d);
+    mesh.position.set(x, y, z);
+    return mesh;
+  }
+
+  public makeSkyDome(topHex: number, horizonHex: number, isNight: boolean, radius = 1400): THREE.Mesh {
+    const geo = new THREE.SphereGeometry(radius, 18, 12);
+    const mat = new THREE.MeshBasicMaterial({
+      map: this.getSkyDomeTexture(topHex, horizonHex, isNight),
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false
+    });
+    return new THREE.Mesh(geo, mat);
+  }
+
+  public makeVoxelRainbow(scale = 1): THREE.Group {
+    const g = new THREE.Group();
+    const colors = [0xef4444, 0xf97316, 0xfacc15, 0x22c55e, 0x38bdf8, 0x8b5cf6];
+    const segs = 18;
+    colors.forEach((col, band) => {
+      const r = (24 - band * 1.15) * scale;
+      for (let i = 0; i <= segs; i++) {
+        const a = (i / segs) * Math.PI;
+        const x = Math.cos(a) * r;
+        const y = Math.sin(a) * r;
+        const block = new THREE.Mesh(this.unitBox, this.getBasic(col, 0.72));
+        block.scale.set(3.2 * scale, 1.3 * scale, 1.8 * scale);
+        block.position.set(x, y, 0);
+        block.rotation.z = a - Math.PI / 2;
+        g.add(block);
+      }
+    });
+    return g;
   }
 }
 

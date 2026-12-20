@@ -144,10 +144,10 @@ export class CatMesh {
    * ROCKY — Batu peliharaan Patrick yang legendaris (batu voxel berlapis + mata kocak + ikat kepala balap!)
    */
   private buildRockyModel(cat: CatConfig): void {
-    // Batu utama berlapis bergaya voxel alami
-    this.bodyPivot.add(voxelRes.makeBox(1.56, 0.86, 1.72, 0x64748b, 0, 0.52, 0));
-    this.bodyPivot.add(voxelRes.makeBox(1.24, 0.56, 1.38, 0x7c8ca3, 0, 1.12, -0.04));
-    this.bodyPivot.add(voxelRes.makeBox(0.84, 0.32, 0.94, 0x94a3b8, -0.06, 1.48, -0.08));
+    // Batu utama berlapis bergaya voxel bertekstur batu alami
+    this.bodyPivot.add(voxelRes.makeTexturedBox(1.56, 0.86, 1.72, 0x64748b, 0, 0.52, 0, 16));
+    this.bodyPivot.add(voxelRes.makeTexturedBox(1.24, 0.56, 1.38, 0x7c8ca3, 0, 1.12, -0.04, 15));
+    this.bodyPivot.add(voxelRes.makeTexturedBox(0.84, 0.32, 0.94, 0x94a3b8, -0.06, 1.48, -0.08, 12));
     // Sisi batu menonjol & bintik mineral
     this.bodyPivot.add(voxelRes.makeBox(0.32, 0.58, 1.18, 0x475569, -0.82, 0.44, 0.08));
     this.bodyPivot.add(voxelRes.makeBox(0.28, 0.52, 1.06, 0x475569, 0.82, 0.42, -0.08));
@@ -268,10 +268,10 @@ export class CatMesh {
     const bodyH = cat.fluffy ? 0.98 : 0.84;
     const bodyD = 1.76;
 
-    // Torso berlapis (dada, punggung, pinggul agar siluet kucing lebih hidup)
-    this.bodyPivot.add(voxelRes.makeBox(bodyW, bodyH, bodyD, cat.primaryColor, 0, 1.05, 0));
-    this.bodyPivot.add(voxelRes.makeBox(bodyW * 0.9, bodyH * 0.86, 0.5, cat.primaryColor, 0, 1.09, 0.74));
-    this.bodyPivot.add(voxelRes.makeBox(bodyW * 0.94, bodyH * 0.9, 0.48, cat.primaryColor, 0, 1.03, -0.72));
+    // Torso berlapis (bertekstur voxel lembut agar tidak polos)
+    this.bodyPivot.add(voxelRes.makeTexturedBox(bodyW, bodyH, bodyD, cat.primaryColor, 0, 1.05, 0, 10));
+    this.bodyPivot.add(voxelRes.makeTexturedBox(bodyW * 0.9, bodyH * 0.86, 0.5, cat.primaryColor, 0, 1.09, 0.74, 8));
+    this.bodyPivot.add(voxelRes.makeTexturedBox(bodyW * 0.94, bodyH * 0.9, 0.48, cat.primaryColor, 0, 1.03, -0.72, 8));
     // Punggung atas halus
     this.bodyPivot.add(voxelRes.makeBox(bodyW * 0.82, 0.14, bodyD * 0.86, cat.primaryColor, 0, 1.48, -0.02));
 
@@ -331,13 +331,15 @@ export class CatMesh {
     this.bodyPivot.add(this.headGroup);
 
     const headW = cat.fluffy ? 1.08 : 0.96;
-    this.headGroup.add(voxelRes.makeBox(headW, 0.86, 0.88, cat.primaryColor, 0, 0, 0));
+    this.headGroup.add(voxelRes.makeTexturedBox(headW, 0.86, 0.88, cat.primaryColor, 0, 0, 0, 9));
     // Puncak kepala sedikit membulat voxel
     this.headGroup.add(voxelRes.makeBox(headW * 0.84, 0.1, 0.74, cat.primaryColor, 0, 0.45, -0.02));
 
-    // Pipi berbulu
+    // Pipi berbulu + rona pipi imut (blush)
     this.headGroup.add(voxelRes.makeBox(0.16, 0.26, 0.36, cat.accentColor, -headW * 0.52, -0.14, 0.08));
     this.headGroup.add(voxelRes.makeBox(0.16, 0.26, 0.36, cat.accentColor, headW * 0.52, -0.14, 0.08));
+    this.headGroup.add(voxelRes.makeBox(0.14, 0.09, 0.05, 0xfda4af, -0.34, -0.11, 0.44, 0xf472b6, 0.72));
+    this.headGroup.add(voxelRes.makeBox(0.14, 0.09, 0.05, 0xfda4af, 0.34, -0.11, 0.44, 0xf472b6, 0.72));
 
     // Moncong + hidung pink + senyum imut
     this.headGroup.add(voxelRes.makeBox(0.6, 0.32, 0.26, cat.bellyColor, 0, -0.18, 0.45));
@@ -544,6 +546,151 @@ export class CatMesh {
     this.clawArc.visible = false;
     this.laserDot.visible = false;
     this.zoomiesFlames.visible = false;
+  }
+
+  /**
+   * Animasi Kemenangan meriah di atas Podium 3D!
+   * Juara 1 melompat penuh semangat + melambai, Juara 2 & 3 ikut bersorak ceria.
+   */
+  public updateVictory(dt: number, rank: number): void {
+    this.runPhase += dt;
+    this.updateBlink(dt);
+    const t = this.runPhase;
+    const k = Math.min(1, dt * 12);
+    const energy = rank === 1 ? 1.15 : 0.78;
+    const hopFreq = rank === 1 ? 6.2 : 4.4;
+    const hopHeight = Math.abs(Math.sin(t * hopFreq)) * (rank === 1 ? 0.92 : 0.52);
+
+    this.hideOverlays();
+    this.shadow.position.y = -hopHeight + 0.06;
+    const sc = Math.max(0.55, 1 - hopHeight * 0.25);
+    this.shadow.scale.set(2.3 * sc, 2.6 * sc, 1);
+
+    if (this.variant === 'rocky') {
+      this.bodyPivot.position.y = hopHeight;
+      this.bodyPivot.rotation.set(Math.sin(t * hopFreq) * 0.14 * energy, Math.sin(t * 2.2) * 0.25, Math.sin(t * hopFreq * 0.5) * 0.18);
+      const stretch = 1 + (hopHeight > 0.3 ? 0.12 : -0.06);
+      this.bodyPivot.scale.set(1 / Math.sqrt(stretch), stretch, 1 / Math.sqrt(stretch));
+      this.scarfSeg1.rotation.y = Math.sin(t * 8) * 0.42;
+      this.scarfSeg2.rotation.y = Math.sin(t * 8 - 0.8) * 0.55;
+      return;
+    }
+
+    if (this.variant === 'dora') {
+      this.bodyPivot.position.y = hopHeight;
+      this.bodyPivot.rotation.set(-0.08, Math.sin(t * 2.6) * 0.28, Math.sin(t * hopFreq * 0.5) * 0.1);
+      this.bodyPivot.scale.set(1, 1, 1);
+      // Kedua lengan terangkat tinggi merayakan kemenangan!
+      this.legFL.rotation.x = -2.45 + Math.sin(t * 10) * 0.32;
+      this.legFR.rotation.x = -2.45 - Math.sin(t * 10) * 0.32;
+      this.legBL.rotation.x = Math.sin(t * hopFreq) * 0.35;
+      this.legBR.rotation.x = -Math.sin(t * hopFreq) * 0.35;
+      this.headGroup.rotation.y = Math.sin(t * 2.4) * 0.24;
+      this.headGroup.rotation.z = Math.sin(t * 4.5) * 0.12;
+      this.tailBase.rotation.y = Math.sin(t * 10) * 0.42;
+      return;
+    }
+
+    // Standard cat victory dance: melompat gembira, cakar depan melambai, ekor bergoyang kencang!
+    this.bodyPivot.position.y = hopHeight + (rank === 1 ? 0.28 : 0.16);
+    this.bodyPivot.rotation.set(rank === 1 ? -0.45 : -0.25, Math.sin(t * 2.0) * 0.18, Math.sin(t * 5.0) * 0.08);
+    this.bodyPivot.scale.set(1, 1, 1);
+
+    this.legFL.rotation.x = -1.35 + Math.sin(t * 11) * 0.55 * energy;
+    this.legFR.rotation.x = -1.35 - Math.sin(t * 11) * 0.55 * energy;
+    this.pawFL.rotation.x = 0.35;
+    this.pawFR.rotation.x = 0.35;
+
+    this.legBL.rotation.x = lerp(this.legBL.rotation.x, 0.35, k);
+    this.legBR.rotation.x = lerp(this.legBR.rotation.x, 0.35, k);
+    this.pawBL.rotation.x = -0.15;
+    this.pawBR.rotation.x = -0.15;
+
+    this.headGroup.rotation.x = 0.2;
+    this.headGroup.rotation.y = Math.sin(t * 2.8) * 0.24;
+    this.headGroup.rotation.z = Math.sin(t * 5.5) * 0.12;
+    this.earLeft.rotation.x = 0.08 + Math.sin(t * 9) * 0.12;
+    this.earRight.rotation.x = 0.08 - Math.sin(t * 9) * 0.12;
+    this.earLeft.rotation.z = 0.05;
+    this.earRight.rotation.z = -0.05;
+
+    this.tailBase.rotation.z = Math.sin(t * 9.5) * 0.55;
+    this.tailMid.rotation.z = Math.sin(t * 9.5 - 0.6) * 0.55;
+    this.tailTip.rotation.z = Math.sin(t * 9.5 - 1.2) * 0.55;
+
+    this.scarfSeg1.rotation.y = Math.sin(t * 7.5) * 0.35;
+    this.scarfSeg2.rotation.y = Math.sin(t * 7.5 - 0.8) * 0.48;
+  }
+
+  /**
+   * Animasi Kekalahan lucu: kepala tertunduk lesu, telinga terkulai, napas berat, dan bintang pusing!
+   */
+  public updateDefeat(dt: number): void {
+    this.runPhase += dt;
+    const t = this.runPhase;
+    const k = Math.min(1, dt * 8);
+
+    this.hideOverlays();
+    this.stunRing.visible = true;
+    this.stunRing.rotation.y += dt * 3.2;
+
+    this.eyelidL.visible = true;
+    this.eyelidR.visible = true;
+
+    const sigh = Math.sin(t * 1.9) * 0.05;
+    this.shadow.position.y = 0.06;
+    this.shadow.scale.set(2.5, 2.8, 1);
+
+    if (this.variant === 'rocky') {
+      // Rocky miring ke samping pasrah dengan bintang pusing
+      this.bodyPivot.position.y = lerp(this.bodyPivot.position.y, -0.06, k);
+      this.bodyPivot.rotation.set(0.18, 0, 0.28 + Math.sin(t * 1.4) * 0.05);
+      this.bodyPivot.scale.set(1.06, 0.9, 1.04);
+      this.scarfSeg1.rotation.x = -0.35;
+      this.scarfSeg1.rotation.y = Math.sin(t * 1.2) * 0.06;
+      return;
+    }
+
+    if (this.variant === 'dora') {
+      this.bodyPivot.position.y = lerp(this.bodyPivot.position.y, -0.18 + sigh, k);
+      this.bodyPivot.rotation.set(0.22, 0, Math.sin(t * 1.6) * 0.07);
+      this.bodyPivot.scale.set(1.04, 0.92, 1.04);
+      this.headGroup.rotation.x = 0.36 + sigh * 0.8;
+      this.headGroup.rotation.y = Math.sin(t * 1.3) * 0.2;
+      this.legFL.rotation.x = 0.25;
+      this.legFR.rotation.x = 0.25;
+      this.legBL.rotation.x = 0;
+      this.legBR.rotation.x = 0;
+      return;
+    }
+
+    // Standard cat slumped defeat pose
+    this.bodyPivot.position.y = lerp(this.bodyPivot.position.y, -0.38 + sigh, k);
+    this.bodyPivot.rotation.set(0.12, 0, Math.sin(t * 1.5) * 0.04);
+    this.bodyPivot.scale.set(1.05, 0.92, 1.02);
+
+    this.legFL.rotation.x = -0.5;
+    this.legFR.rotation.x = -0.5;
+    this.pawFL.rotation.x = 0.55;
+    this.pawFR.rotation.x = 0.55;
+    this.legBL.rotation.x = -1.2;
+    this.legBR.rotation.x = -1.2;
+    this.pawBL.rotation.x = 1.0;
+    this.pawBR.rotation.x = 1.0;
+
+    this.headGroup.rotation.x = 0.42 + sigh;
+    this.headGroup.rotation.y = Math.sin(t * 1.2) * 0.22;
+    this.headGroup.rotation.z = Math.sin(t * 0.9) * 0.08;
+    this.earLeft.rotation.x = -0.55;
+    this.earRight.rotation.x = -0.55;
+    this.earLeft.rotation.z = 0.55;
+    this.earRight.rotation.z = -0.55;
+
+    this.tailBase.rotation.z = Math.sin(t * 0.8) * 0.08;
+    this.tailMid.rotation.z = 0;
+    this.tailTip.rotation.z = 0;
+    this.scarfSeg1.rotation.x = -0.3;
+    this.scarfSeg2.rotation.x = -0.25;
   }
 
   private createNameSprite(text: string): THREE.Sprite {

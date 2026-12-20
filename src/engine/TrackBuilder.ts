@@ -49,6 +49,7 @@ export class BuiltTrack {
   private spectatorPhases: number[] = [];
   private cloudGroup = new THREE.Group();
   private balloonGroup = new THREE.Group();
+  private birdGroup = new THREE.Group();
   private animTime = 0;
 
   public minX = 0;
@@ -234,12 +235,51 @@ export class BuiltTrack {
   }
 
   private buildSkyAndClouds(): void {
-    // Matahari / Bulan Voxel
     const isNight = this.config.theme === 'gang_neon' || this.config.theme === 'pasar_malam';
+    const isSunnyRainbow =
+      this.config.theme === 'komplek' ||
+      this.config.theme === 'taman_kota' ||
+      this.config.theme === 'pantai' ||
+      this.config.theme === 'grand_prix';
+
+    // Gradient Sky Dome (dengan bintang malam berkedip untuk Gang Neon & Pasar Malam!)
+    const skyDome = voxelRes.makeSkyDome(this.config.skyColor, this.config.fogColor, isNight, 1480);
+    this.group.add(skyDome);
+
+    // Matahari / Bulan Voxel + Halo Cahaya
     const sunColor = isNight ? 0xe0f2fe : 0xfef08a;
     const sunEmissive = isNight ? 0x38bdf8 : 0xfacc15;
-    const sun = voxelRes.makeBox(38, 38, 38, sunColor, 420, 260, -480, sunEmissive);
-    this.group.add(sun);
+    const sun = voxelRes.makeBox(42, 42, 42, sunColor, 420, 265, -520, sunEmissive);
+    const sunHalo = voxelRes.makeBox(74, 74, 18, sunColor, 420, 265, -535, sunEmissive, isNight ? 0.18 : 0.28);
+    this.group.add(sun, sunHalo);
+
+    // Pelangi Voxel di cakrawala untuk lintasan cerah
+    if (isSunnyRainbow) {
+      const rainbow = voxelRes.makeVoxelRainbow(14);
+      rainbow.position.set(-180, -40, -680);
+      rainbow.rotation.y = 0.28;
+      this.group.add(rainbow);
+    }
+
+    // Burung Voxel kecil berputar santai di langit
+    if (!isNight) {
+      const birdMatrices: THREE.Matrix4[] = [];
+      const bDummy = new THREE.Object3D();
+      for (let i = 0; i < 16; i++) {
+        const ang = (i / 16) * Math.PI * 2;
+        const rad = 160 + (i % 4) * 55;
+        bDummy.position.set(Math.cos(ang) * rad, 58 + (i % 3) * 12, Math.sin(ang) * rad);
+        bDummy.rotation.set(0, -ang, 0);
+        bDummy.scale.set(4.5, 0.7, 1.8);
+        bDummy.updateMatrix();
+        birdMatrices.push(bDummy.matrix.clone());
+      }
+      const birdIM = new THREE.InstancedMesh(voxelRes.unitBox, voxelRes.getBasic(0xf8fafc, 0.9), birdMatrices.length);
+      birdMatrices.forEach((m, i) => birdIM.setMatrixAt(i, m));
+      birdIM.instanceMatrix.needsUpdate = true;
+      this.birdGroup.add(birdIM);
+      this.group.add(this.birdGroup);
+    }
 
     // Awan Voxel kotak-kotak di langit (InstancedMesh -> 1 draw call!)
     const cloudMatrices: THREE.Matrix4[] = [];
@@ -938,10 +978,12 @@ export class BuiltTrack {
   public updateVisuals(dt: number): void {
     this.animTime += dt;
 
-    // Awan & balon udara melayang pelan di langit
+    // Awan, burung & balon udara melayang hidup di langit
     this.cloudGroup.position.x = Math.sin(this.animTime * 0.03) * 40;
     this.balloonGroup.position.y = Math.sin(this.animTime * 0.7) * 4.5;
     this.balloonGroup.rotation.y = this.animTime * 0.012;
+    this.birdGroup.rotation.y = this.animTime * 0.05;
+    this.birdGroup.position.y = Math.sin(this.animTime * 1.6) * 2.2;
 
     for (const p of this.pickups) {
       if (p.respawnTimer > 0) {

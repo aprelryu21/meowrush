@@ -119,7 +119,7 @@ export class RaceEngine {
   private dirLight: THREE.DirectionalLight;
   private hemiLight: THREE.HemisphereLight;
 
-  private mode: 'menu' | 'cat_select' | 'track_preview' | 'race' = 'menu';
+  private mode: 'menu' | 'cat_select' | 'track_preview' | 'race' | 'podium' = 'menu';
   private paused = false;
   private rafId = 0;
   private lastFrameTime = 0;
@@ -132,7 +132,16 @@ export class RaceEngine {
   private menuFloaterA: THREE.Object3D | null = null;
   private menuFloaterB: THREE.Object3D | null = null;
   private menuClouds: THREE.Object3D | null = null;
+  private menuTrophy: THREE.Object3D | null = null;
   private menuTime = 0;
+
+  // 3D Podium Celebration state
+  private podiumGroup = new THREE.Group();
+  private podiumRacers: Array<{ mesh: CatMesh; rank: number; isDefeated?: boolean }> = [];
+  private podiumConfetti: Array<{ mesh: THREE.Mesh; vx: number; vy: number; vz: number; rot: number }> = [];
+  private podiumSpectators: Array<{ mesh: THREE.Object3D; phase: number; baseY: number }> = [];
+  private podiumTime = 0;
+  private podiumWon = false;
 
   // Track preview state
   private previewTrack: BuiltTrack | null = null;
@@ -152,6 +161,10 @@ export class RaceEngine {
   private raceTime = 0;
   private raceFinished = false;
   private finishDelayTimer = 0;
+  private playerAutoRun = false;
+  private prevUpInput = false;
+  private prevDownInput = false;
+  private localFinishSynced = false;
 
   private bannerText = '';
   private bannerColor = '#facc15';
@@ -243,11 +256,12 @@ export class RaceEngine {
   public showMenu(catId?: CatId): void {
     this.clearRace();
     this.clearTrackPreview();
+    this.clearPodium();
     this.mode = 'menu';
     this.paused = false;
     this.scene.background = new THREE.Color(0x38bdf8);
-    this.scene.fog = new THREE.Fog(0x7dd3fc, 28, 110);
-    this.hemiLight.intensity = 0.92;
+    this.scene.fog = new THREE.Fog(0xbae6fd, 34, 145);
+    this.hemiLight.intensity = 0.96;
     this.dirLight.color.setHex(0xfffbeb);
     this.buildMenuDiorama(catId ?? this.menuCatId);
   }
@@ -255,18 +269,20 @@ export class RaceEngine {
   public showCatSelectPreview(catId: CatId): void {
     this.clearRace();
     this.clearTrackPreview();
+    this.clearPodium();
     this.mode = 'cat_select';
     this.paused = false;
     this.menuCatId = catId;
     this.scene.background = new THREE.Color(0x38bdf8);
-    this.scene.fog = new THREE.Fog(0x7dd3fc, 28, 110);
-    this.hemiLight.intensity = 0.94;
+    this.scene.fog = new THREE.Fog(0xbae6fd, 34, 145);
+    this.hemiLight.intensity = 0.98;
     this.dirLight.color.setHex(0xfffbeb);
     this.buildMenuDiorama(catId);
   }
 
   public showTrackPreview(trackIndex: number): void {
     this.clearRace();
+    this.clearPodium();
     this.scene.remove(this.menuGroup);
     this.mode = 'track_preview';
     this.paused = false;
@@ -296,91 +312,131 @@ export class RaceEngine {
     }
   }
 
+  private clearPodium(): void {
+    this.scene.remove(this.podiumGroup);
+    this.podiumGroup = new THREE.Group();
+    this.podiumRacers = [];
+    this.podiumConfetti = [];
+    this.podiumSpectators = [];
+  }
+
   private buildMenuDiorama(catId: CatId): void {
     this.scene.remove(this.menuGroup);
     this.menuGroup = new THREE.Group();
 
-    // Pulau Paddock Voxel berlapis (rumput tekstur voxel + tanah + batu)
-    const grassTex = voxelRes.getVoxelTileTexture(0x22c55e, 4, 4, 16);
+    // Gradient Sky Dome cerah + Pelangi Voxel + Matahari bersinar di latar halaman awal!
+    this.menuGroup.add(voxelRes.makeSkyDome(0x0284c7, 0xbae6fd, false, 180));
+    const sun = voxelRes.makeBox(8, 8, 2, 0xfef08a, 24, 24, -52, 0xfacc15);
+    const sunGlow = voxelRes.makeBox(14, 14, 1, 0xfef9c3, 24, 24, -54, 0xfacc15, 0.35);
+    this.menuGroup.add(sun, sunGlow);
+
+    const rainbow = voxelRes.makeVoxelRainbow(1.15);
+    rainbow.position.set(0, -1, -46);
+    this.menuGroup.add(rainbow);
+
+    // Pulau Paddock Voxel berlapis + tepian bunga
+    const grassTex = voxelRes.getVoxelTileTexture(0x22c55e, 5, 5, 16);
     const grassTop = new THREE.Mesh(voxelRes.unitBox, new THREE.MeshLambertMaterial({ map: grassTex }));
-    grassTop.scale.set(18, 1.2, 18);
+    grassTop.scale.set(22, 1.2, 20);
     grassTop.position.set(0, -0.6, 0);
     this.menuGroup.add(grassTop);
-    this.menuGroup.add(voxelRes.makeBox(17.6, 2.2, 17.6, 0x78350f, 0, -2.3, 0));
-    this.menuGroup.add(voxelRes.makeBox(16.2, 1.4, 16.2, 0x475569, 0, -4.0, 0));
+    this.menuGroup.add(voxelRes.makeTexturedBox(21.4, 2.2, 19.4, 0x78350f, 0, -2.3, 0, 14));
+    this.menuGroup.add(voxelRes.makeTexturedBox(19.6, 1.6, 17.6, 0x475569, 0, -4.2, 0, 14));
+
+    // Podium karpet merah & tepi emas tempat kucing bersantai
+    this.menuGroup.add(voxelRes.makeBox(4.2, 0.24, 4.2, 0xfacc15, 0, 0.08, 0.2, 0xca8a04));
+    this.menuGroup.add(voxelRes.makeBox(3.6, 0.28, 3.6, 0xef4444, 0, 0.1, 0.2));
 
     // Lintasan start/finis mini + curb merah-putih
-    this.menuGroup.add(voxelRes.makeBox(5.4, 0.16, 18, 0x334155, 0, 0.06, 0));
-    for (let z = -7; z <= 7; z += 2) {
-      const col = Math.abs(z) % 4 === 1 ? 0xef4444 : 0xffffff;
-      this.menuGroup.add(voxelRes.makeBox(0.65, 0.24, 1.9, col, -3.0, 0.1, z));
-      this.menuGroup.add(voxelRes.makeBox(0.65, 0.24, 1.9, col, 3.0, 0.1, z));
+    this.menuGroup.add(voxelRes.makeBox(6.2, 0.16, 20, 0x334155, 0, 0.04, 0));
+    for (let z = -8; z <= 8; z += 2) {
+      const col = Math.abs(z) % 4 === 0 ? 0xef4444 : 0xffffff;
+      this.menuGroup.add(voxelRes.makeBox(0.75, 0.24, 1.9, col, -3.45, 0.09, z));
+      this.menuGroup.add(voxelRes.makeBox(0.75, 0.24, 1.9, col, 3.45, 0.09, z));
     }
-    // Checkered finish strip
     const checkTex = voxelRes.getCheckeredTexture().clone();
     checkTex.repeat.set(4, 1);
     checkTex.needsUpdate = true;
     const checkStrip = new THREE.Mesh(voxelRes.unitBox, new THREE.MeshBasicMaterial({ map: checkTex }));
-    checkStrip.scale.set(5.4, 0.08, 1.6);
-    checkStrip.position.set(0, 0.15, 2.2);
+    checkStrip.scale.set(6.2, 0.08, 1.6);
+    checkStrip.position.set(0, 0.14, 3.0);
     this.menuGroup.add(checkStrip);
 
-    // Gerbang Start Voxel mini di belakang kucing
-    this.menuGroup.add(voxelRes.makeBox(0.85, 5.2, 0.85, 0xfacc15, -3.5, 2.6, -4.6));
-    this.menuGroup.add(voxelRes.makeBox(0.85, 5.2, 0.85, 0xfacc15, 3.5, 2.6, -4.6));
+    // Gerbang Start Voxel megah dengan lampu balap warna-warni!
+    this.menuGroup.add(voxelRes.makeBox(0.95, 5.8, 0.95, 0xfacc15, -4.1, 2.9, -4.8));
+    this.menuGroup.add(voxelRes.makeBox(0.95, 5.8, 0.95, 0xfacc15, 4.1, 2.9, -4.8));
     const miniBanner = new THREE.Mesh(voxelRes.unitBox, new THREE.MeshLambertMaterial({ map: checkTex }));
-    miniBanner.scale.set(8.0, 1.15, 0.65);
-    miniBanner.position.set(0, 4.9, -4.6);
+    miniBanner.scale.set(9.2, 1.25, 0.72);
+    miniBanner.position.set(0, 5.4, -4.8);
     this.menuGroup.add(miniBanner);
+    // Lampu start balap
+    this.menuGroup.add(voxelRes.makeBox(0.65, 0.65, 0.85, 0xef4444, -1.6, 4.5, -4.8, 0xef4444));
+    this.menuGroup.add(voxelRes.makeBox(0.65, 0.65, 0.85, 0xfacc15, 0, 4.5, -4.8, 0xf59e0b));
+    this.menuGroup.add(voxelRes.makeBox(0.65, 0.65, 0.85, 0x22c55e, 1.6, 4.5, -4.8, 0x22c55e));
 
-    // Pohon Voxel 2-lapis + Lampion hangat + Rumah mini
+    // Pohon Voxel 3-lapis + Bunga warna-warni + Penonton mini bersorak!
     for (const [tx, tz] of [
-      [-6.5, -5.2],
-      [6.6, -4.8],
-      [-6.8, 4.6],
-      [6.4, 5.0]
+      [-7.6, -6.2],
+      [7.8, -5.8],
+      [-8.0, 5.4],
+      [7.6, 5.8]
     ]) {
-      this.menuGroup.add(voxelRes.makeBox(0.95, 2.8, 0.95, 0x78350f, tx, 1.4, tz));
-      this.menuGroup.add(voxelRes.makeBox(2.9, 2.1, 2.9, 0x16a34a, tx, 3.3, tz));
-      this.menuGroup.add(voxelRes.makeBox(1.9, 1.4, 1.9, 0x22c55e, tx, 4.7, tz));
+      this.menuGroup.add(voxelRes.makeBox(1.0, 3.0, 1.0, 0x78350f, tx, 1.5, tz));
+      this.menuGroup.add(voxelRes.makeBox(3.1, 2.0, 3.1, 0x16a34a, tx, 3.4, tz));
+      this.menuGroup.add(voxelRes.makeBox(2.2, 1.4, 2.2, 0x22c55e, tx, 4.8, tz));
+      this.menuGroup.add(voxelRes.makeBox(1.2, 1.0, 1.2, 0x4ade80, tx, 5.8, tz));
+    }
+    const flowerCols = [0xf43f5e, 0xfacc15, 0xec4899, 0x38bdf8, 0xfb923c];
+    for (let i = 0; i < 12; i++) {
+      const fx = i % 2 === 0 ? -5.0 - (i % 3) * 1.1 : 5.0 + (i % 3) * 1.1;
+      const fz = -4.2 + i * 0.72;
+      this.menuGroup.add(voxelRes.makeBox(0.45, 0.55, 0.45, flowerCols[i % flowerCols.length], fx, 0.28, fz));
     }
 
-    // Lampion voxel hangat di pinggir lintasan
+    // Lampion voxel hangat
     for (const [lx, lz] of [
-      [-4.2, 1.2],
-      [4.2, 1.2]
+      [-4.6, 1.4],
+      [4.6, 1.4]
     ]) {
-      this.menuGroup.add(voxelRes.makeBox(0.28, 3.0, 0.28, 0x475569, lx, 1.5, lz));
-      this.menuGroup.add(voxelRes.makeBox(0.75, 0.75, 0.75, 0xfef08a, lx, 3.1, lz, 0xf59e0b));
+      this.menuGroup.add(voxelRes.makeBox(0.3, 3.2, 0.3, 0x475569, lx, 1.6, lz));
+      this.menuGroup.add(voxelRes.makeBox(0.85, 0.85, 0.85, 0xfef08a, lx, 3.3, lz, 0xf59e0b));
     }
 
-    // Mystery Bubble & Ikan Kecil melayang
+    // Mystery Bubble, Ikan Kecil & Piala Emas mini melayang
     const bubble = new THREE.Group();
-    bubble.position.set(-2.9, 1.6, 2.6);
+    bubble.position.set(-3.1, 1.7, 2.5);
     bubble.add(voxelRes.makeBox(1.05, 1.05, 1.05, 0x38bdf8, 0, 0, 0, 0x0284c7, 0.56));
     bubble.add(voxelRes.makeBox(0.5, 0.5, 0.5, 0xfacc15, 0, 0, 0, 0xf59e0b));
     this.menuGroup.add(bubble);
     this.menuFloaterA = bubble;
 
     const fish = new THREE.Group();
-    fish.position.set(2.9, 1.45, 2.6);
+    fish.position.set(3.1, 1.55, 2.5);
     fish.add(voxelRes.makeBox(0.36, 0.42, 0.85, 0x38bdf8, 0, 0, 0, 0x0ea5e9));
     fish.add(voxelRes.makeBox(0.18, 0.52, 0.32, 0xfacc15, 0, 0, -0.52, 0xd97706));
     this.menuGroup.add(fish);
     this.menuFloaterB = fish;
 
-    // Awan Voxel melayang di latar langit
+    const trophy = new THREE.Group();
+    trophy.position.set(0, 6.9, -4.8);
+    trophy.add(voxelRes.makeBox(1.1, 0.8, 1.1, 0xfacc15, 0, 0.5, 0, 0xca8a04));
+    trophy.add(voxelRes.makeBox(0.42, 0.5, 0.42, 0xeab308, 0, -0.1, 0));
+    trophy.add(voxelRes.makeBox(1.2, 0.25, 1.2, 0x92400e, 0, -0.4, 0));
+    this.menuGroup.add(trophy);
+    this.menuTrophy = trophy;
+
+    // Awan Voxel melayang
     const clouds = new THREE.Group();
-    clouds.add(voxelRes.makeBox(8, 1.8, 4.5, 0xffffff, -14, 10, -18, 0x000000, 0.88));
-    clouds.add(voxelRes.makeBox(5.5, 1.5, 3.5, 0xffffff, -13, 11.4, -18, 0x000000, 0.88));
-    clouds.add(voxelRes.makeBox(10, 2.0, 5.0, 0xffffff, 15, 12, -22, 0x000000, 0.88));
-    clouds.add(voxelRes.makeBox(6.5, 1.6, 3.8, 0xffffff, 16, 13.4, -22, 0x000000, 0.88));
+    clouds.add(voxelRes.makeBox(8.5, 1.8, 4.5, 0xffffff, -16, 11, -22, 0x000000, 0.9));
+    clouds.add(voxelRes.makeBox(5.5, 1.5, 3.5, 0xffffff, -15, 12.4, -22, 0x000000, 0.9));
+    clouds.add(voxelRes.makeBox(10.5, 2.0, 5.0, 0xffffff, 17, 13, -26, 0x000000, 0.9));
+    clouds.add(voxelRes.makeBox(6.8, 1.6, 3.8, 0xffffff, 18, 14.4, -26, 0x000000, 0.9));
     this.menuGroup.add(clouds);
     this.menuClouds = clouds;
 
-    // Kucing terpilih di tengah podium!
+    // Kucing terpilih di tengah karpet podium
     this.menuCat = new CatMesh(getCatConfig(catId));
-    this.menuCat.root.position.set(0, 0.16, 0.2);
+    this.menuCat.root.position.set(0, 0.22, 0.2);
     this.menuGroup.add(this.menuCat.root);
 
     this.scene.add(this.menuGroup);
@@ -389,6 +445,7 @@ export class RaceEngine {
   public startRace(config: RaceConfig): void {
     this.clearRace();
     this.clearTrackPreview();
+    this.clearPodium();
     this.scene.remove(this.menuGroup);
 
     this.mode = 'race';
@@ -404,6 +461,10 @@ export class RaceEngine {
     this.localClawSeq = 0;
     this.localItemSeq = 0;
     this.localLastItemType = '';
+    this.playerAutoRun = false;
+    this.prevUpInput = false;
+    this.prevDownInput = false;
+    this.localFinishSynced = false;
 
     const trackCfg = getTrackConfig(config.trackIndex);
     this.scene.background = new THREE.Color(trackCfg.skyColor);
@@ -560,11 +621,53 @@ export class RaceEngine {
   }
 
   public setPaused(paused: boolean): void {
+    // Tombol jeda dinonaktifkan total pada mode Multiplayer!
+    if (this.raceConfig?.mode === 'multiplayer') {
+      this.paused = false;
+      return;
+    }
     this.paused = paused;
   }
 
   public isPaused(): boolean {
     return this.paused;
+  }
+
+  public getRequiredFinishers(totalPlayers: number): number {
+    if (totalPlayers <= 1) return 1;
+    if (totalPlayers === 2) return 1; // 2 pemain -> selesai saat 1 finis
+    if (totalPlayers === 3) return 2; // 3 pemain -> tunggu 2 finis
+    return 3; // > 3 pemain -> tunggu 3 finis
+  }
+
+  public forceFinishMultiplayer(finalStandings: RacerHudInfo[]): void {
+    if (this.raceFinished || this.mode !== 'race' || !this.raceConfig) return;
+    this.raceFinished = true;
+    const local = this.getLocalPlayer();
+    const myEntry = finalStandings.find((s) => s.id === local?.id || s.isPlayer);
+    const playerRank = myEntry?.rank ?? local?.rank ?? finalStandings.length;
+    const finishTime = myEntry?.finishTime ?? this.raceTime;
+    const normalized = finalStandings.map((s) => ({
+      ...s,
+      isPlayer: s.id === local?.id
+    }));
+    const total = normalized.length;
+    const won = total <= 2 ? playerRank === 1 : playerRank <= 3;
+
+    const result: RaceResult = {
+      mode: this.raceConfig.mode,
+      trackIndex: this.raceConfig.trackIndex,
+      arcadeLevel: this.raceConfig.arcadeLevel,
+      playerRank,
+      totalRacers: total,
+      finishTime,
+      won,
+      standings: normalized,
+      unlockedNextLevel: false
+    };
+
+    this.enterPodiumScene(result);
+    this.onRaceFinish(result);
   }
 
   public applyRemoteSync(playerId: string, packet: SyncPlayerPacket): void {
@@ -684,6 +787,12 @@ export class RaceEngine {
       return;
     }
 
+    if (this.mode === 'podium') {
+      this.updatePodium(rawDt);
+      this.renderer.render(this.scene, this.camera);
+      return;
+    }
+
     if (!this.paused) {
       this.accumulator += rawDt;
       while (this.accumulator >= FIXED_DT) {
@@ -724,6 +833,10 @@ export class RaceEngine {
     }
     if (this.menuClouds) {
       this.menuClouds.position.x = Math.sin(this.menuTime * 0.16) * 4.5;
+    }
+    if (this.menuTrophy) {
+      this.menuTrophy.rotation.y += dt * 1.4;
+      this.menuTrophy.position.y = 6.9 + Math.sin(this.menuTime * 2.4) * 0.22;
     }
 
     if (this.mode === 'cat_select') {
@@ -827,11 +940,26 @@ export class RaceEngine {
     this.stepEffects(dt);
     this.updateRankings();
 
-    if (local && local.finished && !this.raceFinished) {
-      this.finishDelayTimer += dt;
-      if (this.finishDelayTimer >= 1.25) {
-        this.raceFinished = true;
-        this.emitRaceResult();
+    // Check finish condition (Single-player vs Multiplayer threshold!)
+    if (local && !this.raceFinished) {
+      if (this.raceConfig.mode === 'multiplayer') {
+        const req = this.getRequiredFinishers(this.racers.length);
+        const finishedCount = this.racers.filter((r) => r.finished).length;
+        // Segera kirim paket sync saat pemain lokal baru saja melewati garis finis
+        if (local.finished && !this.localFinishSynced && this.onSyncEmit) {
+          this.localFinishSynced = true;
+          this.emitLocalSyncPacket(local);
+        }
+        if (finishedCount >= req) {
+          this.raceFinished = true;
+          this.emitRaceResult();
+        }
+      } else if (local.finished) {
+        this.finishDelayTimer += dt;
+        if (this.finishDelayTimer >= 1.15) {
+          this.raceFinished = true;
+          this.emitRaceResult();
+        }
       }
     }
 
@@ -845,29 +973,34 @@ export class RaceEngine {
       this.syncEmitAccum += dt;
       if (this.syncEmitAccum >= 0.042) {
         this.syncEmitAccum = 0;
-        this.onSyncEmit({
-          x: Number(local.x.toFixed(2)),
-          y: Number(local.y.toFixed(2)),
-          z: Number(local.z.toFixed(2)),
-          vx: Number(local.vx.toFixed(2)),
-          vy: Number(local.vy.toFixed(2)),
-          vz: Number(local.vz.toFixed(2)),
-          rotY: Number(local.rotY.toFixed(3)),
-          s: Number(local.s.toFixed(1)),
-          lap: local.lap,
-          finished: local.finished,
-          finishTime: Number(local.finishTime.toFixed(2)),
-          zoomies: local.zoomiesActive,
-          catnip: local.catnipTimer > 0,
-          shield: local.hasShield,
-          stun: local.slowTimer > 0,
-          clawSeq: this.localClawSeq,
-          itemSeq: this.localItemSeq,
-          itemType: this.localLastItemType,
-          ts: Date.now()
-        });
+        this.emitLocalSyncPacket(local);
       }
     }
+  }
+
+  private emitLocalSyncPacket(local: RacerEntity): void {
+    if (!this.onSyncEmit) return;
+    this.onSyncEmit({
+      x: Number(local.x.toFixed(2)),
+      y: Number(local.y.toFixed(2)),
+      z: Number(local.z.toFixed(2)),
+      vx: Number(local.vx.toFixed(2)),
+      vy: Number(local.vy.toFixed(2)),
+      vz: Number(local.vz.toFixed(2)),
+      rotY: Number(local.rotY.toFixed(3)),
+      s: Number(local.s.toFixed(1)),
+      lap: local.lap,
+      finished: local.finished,
+      finishTime: Number(local.finishTime.toFixed(2)),
+      zoomies: local.zoomiesActive,
+      catnip: local.catnipTimer > 0,
+      shield: local.hasShield,
+      stun: local.slowTimer > 0,
+      clawSeq: this.localClawSeq,
+      itemSeq: this.localItemSeq,
+      itemType: this.localLastItemType,
+      ts: Date.now()
+    });
   }
 
   private computeAIInput(r: RacerEntity, dt: number): InputState {
@@ -1022,7 +1155,27 @@ export class RaceEngine {
       if (r.slowTimer > 0 && r.catnipTimer <= 0) maxSpd *= r.slowFactor;
       if (r.vacuumTimer > 0 && r.catnipTimer <= 0) maxSpd *= 0.48;
 
-      const wantGas = r.finished ? false : input.up || (r.isPlayer && touchAutoGas && !input.down);
+      // Auto-Run Control: tekan tombol ATAS 1x agar kucing otomatis berlari terus!
+      // Tekan BAWAH/REM untuk mengerem & mematikan auto-run sementara.
+      if (r.isPlayer) {
+        const upJustPressed = input.up && !this.prevUpInput;
+        const downJustPressed = input.down && !this.prevDownInput;
+        this.prevUpInput = input.up;
+        this.prevDownInput = input.down;
+
+        if (upJustPressed && !r.finished) {
+          this.playerAutoRun = true;
+        }
+        if (input.down || downJustPressed) {
+          this.playerAutoRun = false;
+        }
+      }
+
+      const wantGas = r.finished
+        ? false
+        : r.isPlayer
+        ? input.up || this.playerAutoRun || (touchAutoGas && !input.down)
+        : input.up;
       if (wantGas) {
         // Animasi kucing berguling saat awal mulai berlari cepat dari garis start!
         if (!r.hasStartRolled && r.speed > 6 && !r.airborne) {
@@ -1682,12 +1835,22 @@ export class RaceEngine {
       };
     });
 
+    const mpWaitingFinishers =
+      this.raceConfig?.mode === 'multiplayer' && player.finished && !this.raceFinished
+        ? Math.max(
+            0,
+            this.getRequiredFinishers(this.racers.length) -
+              this.racers.filter((r) => r.finished).length
+          )
+        : 0;
+
     this.onHudUpdate({
       rank: player.rank,
       totalRacers: this.racers.length,
       lap: Math.min(player.lap, this.track.config.laps),
       totalLaps: this.track.config.laps,
       speedKmh: Math.max(0, Math.round(player.speed * 2.4)),
+      autoRun: this.playerAutoRun || (this.isTouchDevice() && !this.prevDownInput && this.countdownTimer <= 0 && !player.finished),
       zoomies: Math.round(player.zoomies),
       zoomiesActive: player.zoomiesActive || player.catnipTimer > 0,
       item: player.item,
@@ -1702,7 +1865,8 @@ export class RaceEngine {
       wrongWay,
       racers: racersInfo,
       minimapPoints: this.track.minimapPoints,
-      minimapRacers
+      minimapRacers,
+      mpWaitingFinishers
     });
   }
 
@@ -1724,22 +1888,189 @@ export class RaceEngine {
         isPlayer: r.isPlayer
       }));
 
-    this.onRaceFinish({
+    const won = this.racers.length <= 2 ? player.rank === 1 : player.rank <= 3;
+
+    const result: RaceResult = {
       mode: this.raceConfig.mode,
       trackIndex: this.raceConfig.trackIndex,
       arcadeLevel: this.raceConfig.arcadeLevel,
       playerRank: player.rank,
       totalRacers: this.racers.length,
-      finishTime: player.finishTime,
+      finishTime: player.finished ? player.finishTime : this.raceTime,
+      won,
       standings,
       unlockedNextLevel: false
-    });
+    };
+
+    this.enterPodiumScene(result);
+    this.onRaceFinish(result);
+  }
+
+  /**
+   * Membangun panggung Podium Juara 1, 2, dan 3 dalam 3D Voxel lengkap dengan konfeti & animasi kalah!
+   */
+  private enterPodiumScene(result: RaceResult): void {
+    const trackCfg = getTrackConfig(result.trackIndex);
+    this.clearRace();
+    this.clearTrackPreview();
+    this.scene.remove(this.menuGroup);
+    this.clearPodium();
+
+    this.mode = 'podium';
+    this.paused = false;
+    this.podiumTime = 0;
+    this.podiumWon = result.won;
+
+    const isNight = trackCfg.theme === 'gang_neon' || trackCfg.theme === 'pasar_malam';
+    this.scene.background = new THREE.Color(trackCfg.skyColor);
+    this.scene.fog = new THREE.Fog(trackCfg.fogColor, 42, 165);
+    this.hemiLight.intensity = 1.0;
+    this.dirLight.color.setHex(0xfffbeb);
+
+    this.podiumGroup.add(voxelRes.makeSkyDome(trackCfg.skyColor, trackCfg.fogColor, isNight, 180));
+
+    // Lantai panggung kotak-kotak balap & pelangi kemenangan
+    const checkTex = voxelRes.getCheckeredTexture().clone();
+    checkTex.repeat.set(8, 8);
+    checkTex.needsUpdate = true;
+    const floor = new THREE.Mesh(voxelRes.unitBox, new THREE.MeshLambertMaterial({ map: checkTex }));
+    floor.scale.set(28, 1.0, 22);
+    floor.position.set(0, -0.5, 0);
+    this.podiumGroup.add(floor);
+
+    if (result.won) {
+      const rainbow = voxelRes.makeVoxelRainbow(1.0);
+      rainbow.position.set(0, -2, -26);
+      this.podiumGroup.add(rainbow);
+    }
+
+    // Blok Podium Juara 1 (Emas, tengah), 2 (Perak, kiri), 3 (Perunggu, kanan)
+    const slots = [
+      { rank: 1, x: 0, h: 3.0, col: 0xfacc15, trim: 0xca8a04 },
+      { rank: 2, x: -4.2, h: 2.0, col: 0xe2e8f0, trim: 0x94a3b8 },
+      { rank: 3, x: 4.2, h: 1.35, col: 0xd97706, trim: 0x92400e }
+    ];
+
+    for (const s of slots) {
+      this.podiumGroup.add(voxelRes.makeTexturedBox(3.5, s.h, 3.5, s.col, s.x, s.h * 0.5, 0, 10));
+      this.podiumGroup.add(voxelRes.makeBox(3.8, 0.25, 3.8, s.trim, s.x, s.h + 0.05, 0));
+      // Plat angka depan podium
+      const numCanvas = document.createElement('canvas');
+      numCanvas.width = 64;
+      numCanvas.height = 64;
+      const nCtx = numCanvas.getContext('2d');
+      if (nCtx) {
+        nCtx.fillStyle = '#0f172a';
+        nCtx.fillRect(0, 0, 64, 64);
+        nCtx.strokeStyle = '#ffffff';
+        nCtx.lineWidth = 4;
+        nCtx.strokeRect(4, 4, 56, 56);
+        nCtx.fillStyle = s.rank === 1 ? '#facc15' : s.rank === 2 ? '#f8fafc' : '#fb923c';
+        nCtx.font = 'bold 42px "Silkscreen", monospace';
+        nCtx.textAlign = 'center';
+        nCtx.textBaseline = 'middle';
+        nCtx.fillText(String(s.rank), 32, 35);
+      }
+      const nTex = new THREE.CanvasTexture(numCanvas);
+      const badge = new THREE.Mesh(voxelRes.unitBox, new THREE.MeshBasicMaterial({ map: nTex }));
+      badge.scale.set(1.3, 1.3, 0.12);
+      badge.position.set(s.x, s.h * 0.55, 1.78);
+      this.podiumGroup.add(badge);
+
+      // Tempatkan pembalap Juara 1, 2, 3 di atas podium!
+      const racerInfo = result.standings.find((st) => st.rank === s.rank);
+      if (racerInfo) {
+        const isLocalLoserIn2P = result.totalRacers <= 2 && racerInfo.isPlayer && !result.won;
+        const mesh = new CatMesh(getCatConfig(racerInfo.catId), racerInfo.name);
+        mesh.root.position.set(s.x, s.h + 0.18, 0);
+        this.podiumGroup.add(mesh.root);
+        this.podiumRacers.push({ mesh, rank: s.rank, isDefeated: isLocalLoserIn2P });
+      }
+    }
+
+    // Jika pemain lokal kalah / di luar podium (rank 4+), tampilkan kucingnya bersedih di samping podium!
+    const localInfo = result.standings.find((st) => st.isPlayer);
+    if (localInfo && !result.won && !this.podiumRacers.some((p) => p.rank === localInfo.rank)) {
+      const sadMesh = new CatMesh(getCatConfig(localInfo.catId), localInfo.name);
+      sadMesh.root.position.set(8.2, 0.05, 1.4);
+      sadMesh.root.rotation.y = -0.45;
+      this.podiumGroup.add(sadMesh.root);
+      this.podiumRacers.push({ mesh: sadMesh, rank: localInfo.rank, isDefeated: true });
+    }
+
+    // Pilar panggung & penonton bersorak di belakang
+    for (const px of [-7.5, 7.5]) {
+      this.podiumGroup.add(voxelRes.makeBox(1.1, 7.2, 1.1, 0x334155, px, 3.6, -4.5));
+      this.podiumGroup.add(voxelRes.makeBox(1.6, 1.0, 1.6, 0xfacc15, px, 7.4, -4.5, 0xf59e0b));
+    }
+    const specColors = [0xf97316, 0x38bdf8, 0xfacc15, 0xec4899, 0x4ade80, 0xa78bfa];
+    for (let i = 0; i < 12; i++) {
+      const sx = -10.5 + i * 1.9;
+      const spec = voxelRes.makeBox(1.0, 1.6, 1.0, specColors[i % specColors.length], sx, 0.8, -5.8 - (i % 2) * 1.2);
+      this.podiumGroup.add(spec);
+      this.podiumSpectators.push({ mesh: spec, phase: i * 0.7, baseY: 0.8 });
+    }
+
+    // Konfeti Voxel warna-warni berjatuhan!
+    const confCols = [0xfacc15, 0xef4444, 0x38bdf8, 0x4ade80, 0xec4899, 0xa855f7, 0xffffff];
+    const confCount = result.won ? 64 : 20;
+    for (let i = 0; i < confCount; i++) {
+      const m = voxelRes.makeBox(0.32, 0.32, 0.14, confCols[i % confCols.length], 0, 0, 0, confCols[i % confCols.length]);
+      m.position.set((Math.random() - 0.5) * 20, 2 + Math.random() * 14, (Math.random() - 0.5) * 10);
+      this.podiumGroup.add(m);
+      this.podiumConfetti.push({
+        mesh: m,
+        vx: (Math.random() - 0.5) * 1.4,
+        vy: -2.0 - Math.random() * 2.5,
+        vz: (Math.random() - 0.5) * 1.2,
+        rot: (Math.random() - 0.5) * 6
+      });
+    }
+
+    this.scene.add(this.podiumGroup);
+  }
+
+  private updatePodium(dt: number): void {
+    this.podiumTime += dt;
+
+    for (const p of this.podiumRacers) {
+      if (p.isDefeated) {
+        p.mesh.updateDefeat(dt);
+      } else {
+        p.mesh.updateVictory(dt, p.rank);
+      }
+    }
+
+    for (const sp of this.podiumSpectators) {
+      const amp = this.podiumWon ? 0.65 : 0.25;
+      sp.mesh.position.y = sp.baseY + Math.abs(Math.sin(this.podiumTime * 5.2 + sp.phase)) * amp;
+    }
+
+    for (const c of this.podiumConfetti) {
+      c.mesh.position.x += c.vx * dt;
+      c.mesh.position.y += c.vy * dt;
+      c.mesh.position.z += c.vz * dt;
+      c.mesh.rotation.x += c.rot * dt;
+      c.mesh.rotation.z += c.rot * dt;
+      if (c.mesh.position.y < 0.2) {
+        c.mesh.position.y = 14 + Math.random() * 3;
+        c.mesh.position.x = (Math.random() - 0.5) * 20;
+      }
+    }
+
+    // Kamera sinematik lembut di atas-depan podium (agar tidak tertutup panel hasil di bawah!)
+    const sway = Math.sin(this.podiumTime * 0.48) * 3.4;
+    this.camera.fov = 52;
+    this.camera.updateProjectionMatrix();
+    this.camera.position.set(sway, 5.6, 13.8);
+    this.camera.lookAt(0, 1.85, 0);
   }
 
   public dispose(): void {
     cancelAnimationFrame(this.rafId);
     window.removeEventListener('resize', this.handleResize);
     this.clearRace();
+    this.clearPodium();
     this.renderer.dispose();
   }
 }

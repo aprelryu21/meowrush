@@ -7,6 +7,7 @@ import {
   MultiplayerRoom,
   RaceConfig,
   RaceResult,
+  RacerHudInfo,
   TrackConfig
 } from '../types';
 import { CATS, getCatConfig } from '../data/cats';
@@ -34,6 +35,7 @@ type ScreenName =
   | 'mp_browser'
   | 'mp_lobby'
   | 'mp_track_select'
+  | 'loading_tutorial'
   | 'race';
 
 export interface UIActions {
@@ -41,6 +43,7 @@ export interface UIActions {
   onShowCatSelect: (catId: CatId) => void;
   onShowTrackPreview: (trackIndex: number) => void;
   onStartRace: (config: RaceConfig) => void;
+  onRemoteRaceFinished: (standings: RacerHudInfo[]) => void;
   onBackToMenu: () => void;
   onTogglePause: (paused: boolean) => void;
 }
@@ -148,6 +151,10 @@ export class UIManager {
   private paused = false;
   private raceResult: RaceResult | null = null;
   private lastHudItemKey = '';
+  private currentRaceMode: RaceConfig['mode'] = 'arcade';
+  private pendingRaceConfig: RaceConfig | null = null;
+  private loadingTimer: number | null = null;
+  private loadingStartAt = 0;
 
   // Settings popup state
   private settingsOpen = false;
@@ -160,6 +167,8 @@ export class UIManager {
     rank?: HTMLElement | null;
     lap?: HTMLElement | null;
     speed?: HTMLElement | null;
+    autoBadge?: HTMLElement | null;
+    gasBtn?: HTMLElement | null;
     itemIcon?: HTMLElement | null;
     itemName?: HTMLElement | null;
     zoomiesFill?: HTMLElement | null;
@@ -249,11 +258,20 @@ export class UIManager {
     this.selectedArcadeLevel = this.progress.highestUnlocked;
   }
 
+  private clearLoadingTimer(): void {
+    if (this.loadingTimer !== null) {
+      window.clearInterval(this.loadingTimer);
+      this.loadingTimer = null;
+    }
+  }
+
   public showHome(): void {
+    this.clearLoadingTimer();
     this.mp.unsubscribePublicRooms();
     this.paused = false;
     this.raceResult = null;
     this.mpRaceStarted = false;
+    this.pendingRaceConfig = null;
     this.screen = 'home';
     this.input.setPlaying(false);
     this.actions.onBackToMenu();
@@ -262,7 +280,8 @@ export class UIManager {
   }
 
   public showPause(paused: boolean): void {
-    if (this.screen !== 'race' || this.raceResult) return;
+    // Nonaktifkan pause di mode Multiplayer untuk semua pemain!
+    if (this.screen !== 'race' || this.raceResult || this.currentRaceMode === 'multiplayer') return;
     this.paused = paused;
     this.actions.onTogglePause(paused);
     this.renderRaceOverlay();
@@ -281,6 +300,12 @@ export class UIManager {
     if (this.hudEls.rank) this.hudEls.rank.textContent = `${hud.rank}/${hud.totalRacers}`;
     if (this.hudEls.lap) this.hudEls.lap.textContent = `${hud.lap}/${hud.totalLaps}`;
     if (this.hudEls.speed) this.hudEls.speed.textContent = `${hud.speedKmh}`;
+    if (this.hudEls.autoBadge) {
+      this.hudEls.autoBadge.style.display = hud.autoRun ? 'inline-block' : 'none';
+    }
+    if (this.hudEls.gasBtn) {
+      this.hudEls.gasBtn.classList.toggle('auto-active', hud.autoRun);
+    }
     if (this.hudEls.zoomiesFill) this.hudEls.zoomiesFill.style.width = `${hud.zoomies}%`;
     if (this.hudEls.zoomiesText) {
       this.hudEls.zoomiesText.textContent =
@@ -307,7 +332,10 @@ export class UIManager {
       this.hudEls.countdown.textContent = hud.countdown > 0 ? String(hud.countdown) : '';
     }
     if (this.hudEls.banner) {
-      if (hud.wrongWay) {
+      if (hud.mpWaitingFinishers > 0) {
+        this.hudEls.banner.textContent = `FINIS #${hud.rank}! MENUNGGU ${hud.mpWaitingFinishers} PEMAIN...`;
+        this.hudEls.banner.style.color = '#38bdf8';
+      } else if (hud.wrongWay) {
         this.hudEls.banner.textContent = 'ARAH TERBALIK!';
         this.hudEls.banner.style.color = '#ef4444';
       } else {
@@ -378,6 +406,7 @@ export class UIManager {
     else if (this.screen === 'mp_browser') this.renderMpBrowser();
     else if (this.screen === 'mp_lobby') this.renderMpLobby();
     else if (this.screen === 'mp_track_select') this.renderMpTrackSelect();
+    else if (this.screen === 'loading_tutorial') this.renderLoadingTutorial();
     else if (this.screen === 'race') this.renderRaceHud();
   }
 
@@ -1191,6 +1220,10 @@ export class UIManager {
         });
         return;
       }
+      if (room.status === 'finished' && room.finalStandings && this.screen === 'race' && !this.raceResult) {
+        this.actions.onRemoteRaceFinished(room.finalStandings);
+        return;
+      }
       // Jika Host mengembalikan room ke lobi setelah balapan selesai, semua pemain ikut kembali ke visual pilih kucing!
       if (room.status === 'lobby' && this.screen === 'race' && this.raceResult) {
         this.mpRaceStarted = false;
@@ -1416,6 +1449,25 @@ export class UIManager {
   }
 
   private launchRace(config: RaceConfig): void {
+    this.clearLoadingTimer();
+    this.paused = false;
+    this.raceResult = null;
+    this.lastHudItemKey = '';
+    this.currentRaceMode = config.mode;
+    this.pendingRaceConfig = config;
+    this.loadingStartAt = performance.now();
+    this.screen = 'loading_tutorial';
+    this.input.setPlaying(false);
+    // Tampilkan preview lintasan 3D live di belakang layar loading tutorial
+    this.actions.onShowTrackPreview(config.trackIndex);
+    this.renderLoadingTutorial();
+  }
+
+  private finalizeRaceStart(): void {
+    this.clearLoadingTimer();
+    const config = this.pendingRaceConfig;
+    if (!config) return;
+    this.pendingRaceConfig = null;
     this.paused = false;
     this.raceResult = null;
     this.lastHudItemKey = '';
@@ -1425,8 +1477,138 @@ export class UIManager {
     this.renderRaceHud();
   }
 
+  private renderLoadingTutorial(): void {
+    const cfg = this.pendingRaceConfig;
+    if (!cfg) {
+      this.showHome();
+      return;
+    }
+    const track = getTrackConfig(cfg.trackIndex);
+    const cat = getCatConfig(cfg.playerCat);
+    const isMp = cfg.mode === 'multiplayer';
+    const durationMs = isMp ? 2600 : 3200;
+
+    this.root.innerHTML = `
+      <div class="screen loading-screen">
+        <div class="loading-card interactive">
+          <div class="loading-head">
+            <div class="loading-head-left">
+              <div class="cat-face-wrap" style="margin:0;flex-shrink:0;">${catFaceSvg(cat.id, 42)}</div>
+              <div>
+                <div class="loading-kicker">${
+                  isMp ? 'MULTIPLAYER ONLINE' : cfg.mode === 'arcade' ? `ARCADE • LEVEL ${cfg.arcadeLevel || track.level}` : 'MODE CLASSIC'
+                }</div>
+                <h2 class="loading-title">${track.name}</h2>
+                <div class="loading-sub">${cat.name} • ${track.laps} Putaran • ${track.subtitle}</div>
+              </div>
+            </div>
+            <div class="loading-mini-track">${renderTrackMiniSvg(track)}</div>
+          </div>
+
+          <div class="tut-title">${voxelIcon('paw', 16)} TUTORIAL CARA BERMAIN</div>
+          <div class="tut-grid">
+            <div class="tut-item">
+              <div class="tut-ico">${voxelIcon('up', 22)}</div>
+              <div>
+                <strong>Lari Otomatis (1x Tekan)</strong>
+                <span>Tekan <b>W / Panah Atas / GAS</b> cukup 1x agar kucing terus berlari!</span>
+              </div>
+            </div>
+            <div class="tut-item">
+              <div class="tut-ico">${voxelIcon('down', 22)}</div>
+              <div>
+                <strong>Rem & Berbelok</strong>
+                <span>Tekan <b>S / Bawah / REM</b> untuk berhenti & mengerem di tikungan tajam.</span>
+              </div>
+            </div>
+            <div class="tut-item">
+              <div class="tut-ico">${voxelIcon('ps_cross', 22)}</div>
+              <div>
+                <strong>Lompat & Stunt</strong>
+                <span><b>Spasi / X</b> — Lompat di tanjakan untuk gaya & landing boost!</span>
+              </div>
+            </div>
+            <div class="tut-item">
+              <div class="tut-ico">${voxelIcon('ps_triangle', 22)}</div>
+              <div>
+                <strong>Zoomies (Nitro)</strong>
+                <span><b>Shift / Segitiga</b> — Kumpulkan ikan kecil untuk mengisi turbo!</span>
+              </div>
+            </div>
+            <div class="tut-item">
+              <div class="tut-ico">${voxelIcon('ps_circle', 22)}</div>
+              <div>
+                <strong>Cakar Lawan</strong>
+                <span><b>J / Bulat</b> — Kejutkan lawan di dekatmu (slow 1,5 dtk).</span>
+              </div>
+            </div>
+            <div class="tut-item">
+              <div class="tut-ico">${voxelIcon('ps_square', 22)}</div>
+              <div>
+                <strong>Item Mystery Bubble</strong>
+                <span><b>K / Kotak</b> — Gunakan 1 dari 7 item kocak untuk mengacaukan lawan!</span>
+              </div>
+            </div>
+          </div>
+
+          ${
+            isMp
+              ? `<div class="tut-mp-note">${voxelIcon('globe', 15)} Mode Multiplayer: tombol jeda dinonaktifkan. ${
+                  cfg.racerCount <= 2
+                    ? 'Balapan berhenti saat 1 pemain finis!'
+                    : cfg.racerCount === 3
+                    ? 'Balapan berhenti saat 2 pemain finis!'
+                    : 'Balapan berhenti saat 3 pemain finis!'
+                }</div>`
+              : ''
+          }
+
+          <div class="loading-bar-wrap">
+            <div class="loading-bar-head">
+              <span id="load-label">Menyiapkan lintasan & pembalap...</span>
+              <span id="load-pct">0%</span>
+            </div>
+            <div class="loading-bar-track">
+              <div class="loading-bar-fill" id="load-fill" style="width:0%;"></div>
+            </div>
+          </div>
+
+          ${
+            !isMp
+              ? `<button class="btn btn-green" id="btn-skip-loading">${voxelIcon('play', 18)} MULAI SEKARANG</button>`
+              : ''
+          }
+        </div>
+      </div>
+    `;
+
+    this.root.querySelector('#btn-skip-loading')?.addEventListener('click', () => {
+      soundEngine.playClick();
+      this.finalizeRaceStart();
+    });
+
+    const fillEl = this.root.querySelector<HTMLElement>('#load-fill');
+    const pctEl = this.root.querySelector<HTMLElement>('#load-pct');
+    const lblEl = this.root.querySelector<HTMLElement>('#load-label');
+
+    this.clearLoadingTimer();
+    this.loadingTimer = window.setInterval(() => {
+      const elapsed = performance.now() - this.loadingStartAt;
+      const pct = Math.min(100, Math.round((elapsed / durationMs) * 100));
+      if (fillEl) fillEl.style.width = `${pct}%`;
+      if (pctEl) pctEl.textContent = `${pct}%`;
+      if (lblEl && pct >= 60) {
+        lblEl.textContent = pct >= 100 ? 'Siap melesat!' : 'Memanaskan cakar kucing...';
+      }
+      if (elapsed >= durationMs) {
+        this.finalizeRaceStart();
+      }
+    }, 60);
+  }
+
   private renderRaceHud(): void {
     const settings = loadSettings();
+    const isMp = this.currentRaceMode === 'multiplayer';
     const sizeCls =
       settings.touchSize === 'KECIL'
         ? 'ts-small'
@@ -1447,7 +1629,7 @@ export class UIManager {
               <span class="hud-pill-val" id="hud-lap">1/2</span>
             </div>
             <div class="hud-pill">
-              <span class="hud-pill-label">KM/J</span>
+              <span class="hud-pill-label">KM/J <span class="hud-auto-tag" id="hud-auto-badge" style="display:none;">AUTO</span></span>
               <span class="hud-pill-val" id="hud-speed">0</span>
             </div>
             <div class="hud-item-box">
@@ -1466,7 +1648,11 @@ export class UIManager {
             }">
               ${voxelIcon(this.isFullscreen() ? 'fullscreen_exit' : 'fullscreen', 20)}
             </button>
-            <button class="icon-btn" id="btn-pause" title="Jeda">${voxelIcon('pause', 20)}</button>
+            ${
+              !isMp
+                ? `<button class="icon-btn" id="btn-pause" title="Jeda">${voxelIcon('pause', 20)}</button>`
+                : ''
+            }
           </div>
         </div>
 
@@ -1485,13 +1671,13 @@ export class UIManager {
               <div class="zoomies-fill" id="hud-zoomies-fill" style="width:25%;"></div>
             </div>
           </div>
-          <div class="pc-hints">WASD/Panah • Spasi: Lompat • Shift: Nitro • J: Cakar • K: Item</div>
+          <div class="pc-hints">W/Atas (1x): Auto Lari • S/Bawah: Rem • Spasi: Lompat • Shift: Nitro • J: Cakar • K: Item</div>
         </div>
       </div>
 
       <!-- Kontrol Sentuh Multitouch Voxel (Kiri: D-Pad 4 Arah Renggang, Kanan: PS Diamond) -->
       <div class="touch-controls ${sizeCls}">
-        <button class="touch-btn tb-up" data-touch="up" aria-label="Gas">${voxelIcon('up', 22)}<span>GAS</span></button>
+        <button class="touch-btn tb-up" id="tb-gas-btn" data-touch="up" aria-label="Gas">${voxelIcon('up', 22)}<span>GAS</span></button>
         <button class="touch-btn tb-down" data-touch="down" aria-label="Rem">${voxelIcon('down', 22)}<span>REM</span></button>
         <button class="touch-btn tb-left" data-touch="left" aria-label="Belok Kiri">${voxelIcon('left', 26)}</button>
         <button class="touch-btn tb-right" data-touch="right" aria-label="Belok Kanan">${voxelIcon('right', 26)}</button>
@@ -1509,6 +1695,8 @@ export class UIManager {
       rank: this.root.querySelector<HTMLElement>('#hud-rank'),
       lap: this.root.querySelector<HTMLElement>('#hud-lap'),
       speed: this.root.querySelector<HTMLElement>('#hud-speed'),
+      autoBadge: this.root.querySelector<HTMLElement>('#hud-auto-badge'),
+      gasBtn: this.root.querySelector<HTMLElement>('#tb-gas-btn'),
       itemIcon: this.root.querySelector<HTMLElement>('#hud-item-icon'),
       itemName: this.root.querySelector<HTMLElement>('#hud-item-name'),
       zoomiesFill: this.root.querySelector<HTMLElement>('#hud-zoomies-fill'),
@@ -1555,44 +1743,70 @@ export class UIManager {
     if (!slot) return;
 
     if (this.raceResult) {
+      // Sembunyikan HUD & kontroler sentuh agar panggung Podium 3D tampil bersih!
+      const hudEl = this.root.querySelector<HTMLElement>('.hud-screen');
+      const touchEl = this.root.querySelector<HTMLElement>('.touch-controls');
+      if (hudEl) hudEl.style.display = 'none';
+      if (touchEl) touchEl.style.display = 'none';
+
       const r = this.raceResult;
       const track = getTrackConfig(r.trackIndex);
       const rows = r.standings
         .map(
           (s) => `
           <div class="standing-row ${s.isPlayer ? 'me' : ''}">
-            <span>#${s.rank} ${escapeHtml(s.name)}</span>
-            <span>${formatTime(s.finishTime)}</span>
+            <span style="display:inline-flex;align-items:center;gap:8px;">
+              <strong style="color:${s.rank === 1 ? '#facc15' : s.rank === 2 ? '#e2e8f0' : s.rank === 3 ? '#fb923c' : '#94a3b8'};">#${s.rank}</strong>
+              ${catFaceSvg(s.catId, 20)}
+              <span>${escapeHtml(s.name)}</span>
+              ${s.rank <= 3 ? voxelIcon(s.rank === 1 ? 'trophy' : 'medal', 15) : ''}
+            </span>
+            <span>${s.finished ? formatTime(s.finishTime) : 'Belum finis'}</span>
           </div>`
         )
         .join('');
 
       const hasNextArcade = r.mode === 'arcade' && (r.arcadeLevel || 1) < 15 && r.playerRank <= 3;
-      const titleIcon = r.playerRank === 1 ? 'trophy' : r.playerRank <= 3 ? 'medal' : 'flag';
-      const titleLabel =
-        r.playerRank === 1 ? 'JUARA 1!' : r.playerRank <= 3 ? `PODIUM #${r.playerRank}!` : `FINIS #${r.playerRank}`;
+      const bannerTitle = r.playerRank === 1
+        ? 'MENANG! JUARA 1'
+        : r.won
+        ? `PODIUM! JUARA #${r.playerRank}`
+        : `KALAH • POSISI #${r.playerRank}`;
+      const titleIcon = r.playerRank === 1 ? 'trophy' : r.won ? 'medal' : 'warning';
 
+      // Tampilan hasil terbuka di atas sehingga Podium 3D Juara 1, 2, 3 & animasi menang/kalah tampil jelas!
       slot.innerHTML = `
-        <div class="overlay-modal">
-          <div class="modal-box">
-            <h2 class="panel-title" style="justify-content:center;">${voxelIcon(titleIcon, 24)} ${titleLabel}</h2>
-            <div style="font-size:0.88rem;color:#cbd5e1;">${track.name} • Waktu: <strong>${formatTime(r.finishTime)}</strong></div>
-            ${
-              r.unlockedNextLevel
-                ? `<div style="color:#4ade80;font-weight:800;font-size:0.86rem;display:inline-flex;align-items:center;justify-content:center;gap:6px;">${voxelIcon('star', 16)} Level Berikutnya Terbuka!</div>`
-                : ''
-            }
-            <div class="standings-list">${rows}</div>
-            <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px;">
-              ${hasNextArcade ? `<button class="btn btn-green" id="res-next">${voxelIcon('play', 18)} LEVEL BERIKUTNYA</button>` : ''}
-              ${r.mode !== 'multiplayer' ? `<button class="btn btn-orange" id="res-retry">${voxelIcon('retry', 18)} MAIN LAGI</button>` : ''}
+        <div class="podium-overlay">
+          <div class="podium-top-banner ${r.won ? 'win-anim' : 'lose-anim'}">
+            ${voxelIcon(titleIcon, 28)}
+            <span>${bannerTitle}</span>
+          </div>
+
+          <div class="podium-bottom-tray interactive">
+            <div class="podium-meta-row">
+              <span>${track.name} • Waktu: <strong>${formatTime(r.finishTime)}</strong></span>
               ${
-                r.mode === 'multiplayer' && this.mp.isLocalHost()
-                  ? `<button class="btn btn-purple" id="res-lobby">${voxelIcon('users', 18)} KEMBALI KE LOBI ROOM</button>`
+                r.unlockedNextLevel
+                  ? `<span style="color:#4ade80;font-weight:800;display:inline-flex;align-items:center;gap:5px;">${voxelIcon('star', 15)} Level Berikutnya Terbuka!</span>`
                   : ''
               }
-              <button class="btn btn-slate" id="res-home">${voxelIcon('home', 18)} MENU UTAMA</button>
             </div>
+            <div class="standings-list" style="max-height:132px;">${rows}</div>
+            <div class="podium-actions">
+              ${hasNextArcade ? `<button class="btn btn-green btn-sm" id="res-next">${voxelIcon('play', 16)} LEVEL BERIKUTNYA</button>` : ''}
+              ${r.mode !== 'multiplayer' ? `<button class="btn btn-orange btn-sm" id="res-retry">${voxelIcon('retry', 16)} MAIN LAGI</button>` : ''}
+              ${
+                r.mode === 'multiplayer' && this.mp.isLocalHost()
+                  ? `<button class="btn btn-purple btn-sm" id="res-lobby">${voxelIcon('users', 16)} KEMBALI KE LOBI</button>`
+                  : ''
+              }
+              <button class="btn btn-slate btn-sm" id="res-home">${voxelIcon('home', 16)} MENU UTAMA</button>
+            </div>
+            ${
+              r.mode === 'multiplayer' && !this.mp.isLocalHost()
+                ? `<div style="font-size:0.72rem;color:#94a3b8;text-align:center;">Menunggu Host kembali ke lobi untuk balapan berikutnya...</div>`
+                : ''
+            }
           </div>
         </div>
       `;

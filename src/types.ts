@@ -135,6 +135,7 @@ export interface HudSnapshot {
   lap: number;
   totalLaps: number;
   speedKmh: number;
+  autoRun: boolean;
   zoomies: number; // 0..100
   zoomiesActive: boolean;
   item: ItemId | null;
@@ -150,6 +151,7 @@ export interface HudSnapshot {
   racers: RacerHudInfo[];
   minimapPoints: Array<{ x: number; y: number }>;
   minimapRacers: Array<{ x: number; y: number; color: string; isPlayer: boolean }>;
+  mpWaitingFinishers: number; // >0 ketika sudah finis & menunggu pemain lain di multiplayer
 }
 
 export interface RaceResult {
@@ -159,6 +161,7 @@ export interface RaceResult {
   playerRank: number;
   totalRacers: number;
   finishTime: number;
+  won: boolean;
   standings: RacerHudInfo[];
   unlockedNextLevel: boolean;
 }
@@ -188,6 +191,8 @@ export interface MultiplayerRoom {
   updatedAt: number;
   emptySince?: number;
   raceStartAt: number;
+  finishedAt?: number;
+  finalStandings?: RacerHudInfo[] | null;
   players: Record<string, MultiplayerPlayer>;
 }
 
