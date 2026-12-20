@@ -255,6 +255,57 @@ export const CATS: CatConfig[] = [
     spotted: false,
     stats: { speed: 10, acceleration: 8, claw: 10, handling: 9 },
     cssColor: '#b84339'
+  },
+  {
+    id: 'sadaharu',
+    name: 'Sadaharu',
+    tagline: 'Kucing putih raksasa 2x lebih besar berkalung merah, tetap lincah di lintasan!',
+    primaryColor: 0xffffff,
+    secondaryColor: 0xe2e8f0,
+    accentColor: 0xf8fafc,
+    bellyColor: 0xffffff,
+    eyeColor: 0x0f172a,
+    collarColor: 0xef4444,
+    earScale: 1.0,
+    fluffy: true,
+    striped: false,
+    spotted: false,
+    stats: { speed: 8, acceleration: 8, claw: 10, handling: 8 },
+    cssColor: '#f8fafc'
+  },
+  {
+    id: 'gumbal',
+    name: 'Gumbal',
+    tagline: 'Kucing biru kocak berjalan 2 kaki dengan sweater krem cokelat andalannya!',
+    primaryColor: 0x38bdf8,
+    secondaryColor: 0x0284c7,
+    accentColor: 0x7dd3fc,
+    bellyColor: 0xd6b88d,
+    eyeColor: 0x0f172a,
+    collarColor: 0x78350f,
+    earScale: 0.95,
+    fluffy: false,
+    striped: false,
+    spotted: false,
+    stats: { speed: 9, acceleration: 9, claw: 8, handling: 9 },
+    cssColor: '#38bdf8'
+  },
+  {
+    id: 'kitty',
+    name: 'Kitty',
+    tagline: 'Kucing putih mungil berpitamerah ikonik yang manis dan super gesit!',
+    primaryColor: 0xffffff,
+    secondaryColor: 0xfef2f2,
+    accentColor: 0xfca5a5,
+    bellyColor: 0xef4444,
+    eyeColor: 0x0f172a,
+    collarColor: 0xef4444,
+    earScale: 0.9,
+    fluffy: false,
+    striped: false,
+    spotted: false,
+    stats: { speed: 9, acceleration: 10, claw: 7, handling: 10 },
+    cssColor: '#f472b6'
   }
 ];
 

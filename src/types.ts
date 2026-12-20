@@ -13,7 +13,10 @@ export type CatId =
   | 'turbo'
   | 'tom'
   | 'kurama'
-  | 'ojiisan';
+  | 'ojiisan'
+  | 'sadaharu'
+  | 'gumbal'
+  | 'kitty';
 
 export type Difficulty = 'MUDAH' | 'SEDANG' | 'SULIT';
 

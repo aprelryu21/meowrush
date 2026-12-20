@@ -665,6 +665,47 @@ const CAT_FACE_SVGS: Record<CatId, string> = {
     <rect x="16" y="10" width="1" height="3" fill="#0f172a"/>
     <rect x="7" y="14" width="10" height="7" fill="#ffffff"/>
     <rect x="10" y="16" width="4" height="1" fill="#7c2d12"/>
+  `,
+  sadaharu: `
+    <rect x="3" y="2" width="5" height="6" fill="#ffffff"/>
+    <rect x="4" y="4" width="3" height="3" fill="#fbcfe8"/>
+    <rect x="16" y="2" width="5" height="6" fill="#ffffff"/>
+    <rect x="17" y="4" width="3" height="3" fill="#fbcfe8"/>
+    <rect x="2" y="7" width="20" height="13" fill="#ffffff"/>
+    <rect x="6" y="10" width="3" height="3" fill="#0f172a"/>
+    <rect x="15" y="10" width="3" height="3" fill="#0f172a"/>
+    <rect x="10" y="13" width="4" height="3" fill="#0f172a"/>
+    <rect x="8" y="16" width="8" height="2" fill="#f472b6"/>
+    <rect x="4" y="19" width="16" height="3" fill="#ef4444"/>
+  `,
+  gumbal: `
+    <rect x="3" y="2" width="5" height="5" fill="#38bdf8"/>
+    <rect x="16" y="2" width="5" height="5" fill="#38bdf8"/>
+    <rect x="2" y="7" width="20" height="13" fill="#38bdf8"/>
+    <rect x="5" y="9" width="5" height="5" fill="#ffffff"/>
+    <rect x="14" y="9" width="5" height="5" fill="#ffffff"/>
+    <rect x="7" y="11" width="2" height="3" fill="#0f172a"/>
+    <rect x="15" y="11" width="2" height="3" fill="#0f172a"/>
+    <rect x="10" y="14" width="4" height="2" fill="#f472b6"/>
+    <rect x="1" y="14" width="3" height="1" fill="#0f172a"/>
+    <rect x="20" y="14" width="3" height="1" fill="#0f172a"/>
+    <rect x="5" y="19" width="14" height="3" fill="#d6b88d"/>
+    <rect x="5" y="19" width="14" height="1" fill="#78350f"/>
+  `,
+  kitty: `
+    <rect x="3" y="2" width="5" height="5" fill="#ffffff"/>
+    <rect x="16" y="2" width="5" height="5" fill="#ffffff"/>
+    <rect x="15" y="3" width="6" height="4" fill="#ef4444"/>
+    <rect x="17" y="4" width="2" height="2" fill="#fca5a5"/>
+    <rect x="2" y="7" width="20" height="13" fill="#ffffff"/>
+    <rect x="6" y="11" width="2" height="3" fill="#0f172a"/>
+    <rect x="16" y="11" width="2" height="3" fill="#0f172a"/>
+    <rect x="10" y="14" width="4" height="2" fill="#facc15"/>
+    <rect x="1" y="12" width="3" height="1" fill="#0f172a"/>
+    <rect x="1" y="15" width="3" height="1" fill="#0f172a"/>
+    <rect x="20" y="12" width="3" height="1" fill="#0f172a"/>
+    <rect x="20" y="15" width="3" height="1" fill="#0f172a"/>
+    <rect x="6" y="19" width="12" height="3" fill="#ef4444"/>
   `
 };
 
